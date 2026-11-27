@@ -61,6 +61,16 @@ h2{font:700 18px/1.3 Georgia,serif;margin:18px 0 6px}
 .btn:disabled{opacity:.55}
 .rcimg{display:block;margin:10px auto 4px;max-height:210px;max-width:100%;border:1px solid var(--line);border-radius:8px}
 .sh .row .btn{margin-top:8px}
+.lnk{background:none;border:0;padding:0;font:700 17px/1.3 inherit;color:var(--ink);text-decoration:underline;text-decoration-color:var(--green);text-underline-offset:3px;text-align:left;min-height:0}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.tile .tl{color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
+.tile .tv{font-size:19px;font-weight:700;margin-top:2px}
+.tile .tv.due{color:var(--warn)}
+.mtbl{width:100%;border-collapse:collapse;font-size:14px}
+.mtbl th,.mtbl td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right}
+.mtbl th:first-child,.mtbl td:first-child{text-align:left}
+.mtbl th{color:var(--muted);font-size:12px}
 </style>
 </head>
 <body>
@@ -90,17 +100,17 @@ function load(){try{localStorage.setItem("t","1");localStorage.removeItem("t");d
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data));localStorage.setItem(OKEY,JSON.stringify(orders))}catch(e){okStore=false}}
 function go(v,c){view=v;editId=null;editOid=null;preC=c||null;arm=null;msg="";render();window.scrollTo(0,0)}
 function rno(o){return"SC-"+String(o.date||today()).replace(/-/g,"")+"-"+String(o.id).slice(-3)}
-function rcView(o){var c=cust(o.cid)||{name:""},P={n:rno(o),c:c.name,d:o.date,e:o.ddate||"",p:o.pay,m:o.mode||"",t:o.note||"",l:(o.lines||[]).filter(function(l){return Number(l.qty)}).map(function(l){return[l.size,Number(l.qty),Number(l.rate)]})},b=btoa(unescape(encodeURIComponent(JSON.stringify(P)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");return new URL("r.html",location.href).href+"#"+b}
+function rcView(o){var c=cust(o.cid)||{name:""},P={n:rno(o),c:c.name,d:o.date,e:o.ddate||"",p:o.pay,m:o.mode||"",t:o.note||"",l:(o.lines||[]).filter(function(l){return Number(l.qty)}).map(function(l){return[l.size,Number(l.qty),Number(l.rate)]})},b=btoa(unescape(encodeURIComponent(JSON.stringify(P)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");return "https://shrifalnco-tech.github.io/shrifal-crm/r.html"+"#"+b}
 function rcText(o){var c=cust(o.cid)||{name:""},L=(o.lines||[]).filter(function(l){return Number(l.qty)}).map(function(l){return"- "+l.size+": "+l.qty+" x Rs "+l.rate+" = Rs "+fmt(l.qty*l.rate)});
  return["*Shrifal & Co.* \ud83e\udd65","Receipt no: "+rno(o),"Order date: "+fd(o.date),"Delivery date: "+(o.ddate?fd(o.ddate):"To be confirmed"),"Customer: "+c.name,""].concat(L,["*Total: Rs "+fmt(tot(o))+"*","Payment: "+o.pay,"","View / download your receipt (PDF or image):",rcView(o),"","Thank you! For your next order, just message us here.","Shrifal & Co., Kolhapur"]).join("\n")}
 function rcLink(o){var c=cust(o.cid);return c&&phone(c.phone)?"https://wa.me/"+phone(c.phone)+"?text="+encodeURIComponent(rcText(o)):""}
-function rcBtn(o,cls){var l=rcLink(o);return(l?'<a class="btn sm go" target="_blank" rel="noopener" href="'+l+'">Send receipt</a>':"")+'<button class="btn sm '+cls+'" data-a="rc" data-id="'+o.id+'">Image / PDF</button>'}
+function rcBtn(o,cls){var l=rcLink(o);if(window.Android)return'<button class="btn sm go" data-a="waq" data-id="'+o.id+'">Send receipt</button><button class="btn sm '+cls+'" data-a="rc" data-id="'+o.id+'">Text / PDF</button>';return(l?'<a class="btn sm go" target="_blank" rel="noopener" href="'+l+'">Send receipt</a>':"")+'<button class="btn sm '+cls+'" data-a="rc" data-id="'+o.id+'">Image / PDF</button>'}
 function cText(o,mr){var c=cust(o.cid)||{name:""},nm=c.person||c.name,L=(o.lines||[]).filter(function(l){return Number(l.qty)}).map(function(l){return"- "+l.size+": "+l.qty+" x Rs "+l.rate+" = Rs "+fmt(l.qty*l.rate)}),t="*Rs "+fmt(tot(o))+"*";
  if(mr)return["*Order confirm zali* \u2705","Namaskar "+nm+", Shrifal & Co. kade order dilyabaddal dhanyavad \ud83e\udd65","","Order no: "+rno(o),"Order tarikh: "+fd(o.date),"Delivery tarikh: "+(o.ddate?fd(o.ddate):"lavkarach kalavu"),"","Items:"].concat(L,["Ekun: "+t,"Payment: "+o.pay,"","Delivery chya veli maal ghenyasathi konitari upalabdh asu dya. Order madhe kahi badal asel tar lagech ya number var message kara.","Dhanyavad \ud83d\ude4f","Shrifal & Co., Kolhapur"]).join("\n");
  return["*Order Confirmed* \u2705","Hello "+nm+", thank you for your order with *Shrifal & Co.* \ud83e\udd65","","Order no: "+rno(o),"Order date: "+fd(o.date),"Delivery date: "+(o.ddate?fd(o.ddate):"To be confirmed"),"","Items:"].concat(L,["Total: "+t,"Payment: "+o.pay,"","Please keep someone available to receive the coconuts on the delivery date. For any change to this order, message us here as early as possible.","Thank you for choosing Shrifal & Co. \ud83d\ude4f","Kolhapur"]).join("\n")}
 function cLink(o,mr){var c=cust(o.cid);return c&&phone(c.phone)?"https://wa.me/"+phone(c.phone)+"?text="+encodeURIComponent(cText(o,mr)):""}
 function cBtn(o,mr,cls){var l=cLink(o,mr);return l?'<a class="btn sm '+cls+'" target="_blank" rel="noopener" href="'+l+'">'+(mr?"Confirm (MR)":"Confirm (EN)")+'</a>':""}
-function dlSave(o){return new Promise(function(res){var u=URL.createObjectURL(o.data),a=document.createElement("a");a.href=u;a.download=o.filename;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(u);a.remove();res()},1500)})}
+function dlSave(o){if(window.Android&&window.Android.saveFile)return blobB64(o.data).then(function(b){var r=window.Android.saveFile(b,o.filename,o.data.type||"application/octet-stream");if(r!=="ok")throw new Error(r)});return new Promise(function(res){var u=URL.createObjectURL(o.data),a=document.createElement("a");a.href=u;a.download=o.filename;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(u);a.remove();res()},1500)})}
 function loadPdf(){return new Promise(function(res,rej){if(window.jspdf)return res();var s=document.createElement("script");s.src="jspdf.umd.min.js";s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
 function mkPdf(o){var J=window.jspdf.jsPDF,d=new J({unit:"mm",format:[105,148]}),c=cust(o.cid)||{name:""},y=16,yy,L=(o.lines||[]).filter(function(l){return Number(l.qty)}),paid=o.pay==="Paid";
  d.setDrawColor(122,74,31);d.setLineWidth(.8);d.roundedRect(3.5,3.5,98,141,3,3);
@@ -121,7 +131,7 @@ function mkPdf(o){var J=window.jspdf.jsPDF,d=new J({unit:"mm",format:[105,148]})
  if(o.note){d.setFont("helvetica","italic");d.setFontSize(7.5);d.setTextColor(120,100,80);d.text(d.splitTextToSize("Note: "+o.note,85).slice(0,2),10,yy+6)}
  d.setFont("helvetica","normal");d.setFontSize(8);d.setTextColor(120,100,80);d.text("Thank you for choosing Shrifal & Co.",52.5,134,{align:"center"});d.text("WhatsApp +91 95886 51315",52.5,139,{align:"center"});
  return d.output("blob")}
-var sheetId=null,pdfFile=null,imgFile=null,imgUrl="",pdfFail=false,sNote="";
+var profId=null,sheetId=null,pdfFile=null,imgFile=null,imgUrl="",pdfFail=false,sNote="";
 function rcName(o){return"Receipt-"+rno(o)+".pdf"}
 function imgName(o){return"Receipt-"+rno(o)+".png"}
 function sheetMsg(t){sNote=t;var m=document.getElementById("rcmsg");if(m)m.textContent=t}
@@ -158,7 +168,7 @@ function drawSheet(){var s=document.getElementById("sheet");if(!sheetId){s.inner
  s.innerHTML='<button class="sh-bg" data-a="rcx" aria-label="Close"></button><div class="sh" role="dialog" aria-modal="true" aria-label="Receipt">'+
  '<b>'+esc(c.name)+'</b><div class="meta">'+rno(o)+' · Rs '+fmt(tot(o))+' · '+esc(o.pay)+'</div>'+
  (imgUrl?'<img class="rcimg" src="'+imgUrl+'" alt="Receipt preview">':"")+
- '<button class="btn go" data-a="rcshareimg"'+(ri?"":" disabled")+'>'+(ri?"Share image receipt":"Preparing image…")+'</button>'+
+ (window.Android?'<button class="btn go" data-a="rcwaimg"'+(ri?"":" disabled")+'>Send image to customer’s chat</button><button class="btn alt" data-a="rcwapdf"'+(rp?"":" disabled")+'>Send PDF to customer’s chat</button><div class="meta" style="margin:6px 0 2px">If WhatsApp asks you to pick a contact, this customer has no chat yet. Send the WhatsApp text below once, then try again.</div>':"")+'<button class="btn go" data-a="rcshareimg"'+(ri?"":" disabled")+'>'+(ri?"Share image receipt":"Preparing image…")+'</button>'+
  '<div class="row"><button class="btn alt" data-a="rcsaveimg"'+(ri?"":" disabled")+'>Save image</button><button class="btn alt" data-a="rccopy"'+(ri?"":" disabled")+'>Copy image</button></div>'+
  '<div class="meta" style="margin-top:6px">If sharing opens nothing, tap Copy image, open the customer’s chat and paste. Or Save image and attach it from Gallery.</div>'+
  '<div class="row"><button class="btn alt" data-a="rcshare"'+(rp?"":" disabled")+'>'+(rp?"Share PDF":(pdfFail?"PDF failed":"Preparing PDF…"))+'</button><button class="btn alt" data-a="rcsave"'+(rp?"":" disabled")+'>Save PDF</button></div>'+
@@ -202,14 +212,22 @@ function doBkPdf(){var m=document.getElementById("bkmsg");if(m)m.textContent="Pr
  loadPdf().then(function(){var b=bkPdf(),name="Shrifal-Backup-"+today()+".pdf",p=Promise.resolve({save:dlSave});
   return p.then(function(dl){if(!dl){if(m)m.textContent="Saving files is not available here.";return}
    return dl.save({filename:name,data:b}).then(function(){if(m)m.textContent="Backup PDF saved: "+name})})}).catch(function(e){if(e&&e.code==="declined"){if(m)m.textContent="";return}if(m)m.textContent="Could not make the PDF. Check your internet and try again."})}
+function toast(t){var d=document.createElement("div");d.textContent=t;d.setAttribute("role","status");d.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));background:#3A2410;color:#fff;padding:12px 14px;border-radius:10px;z-index:40;text-align:center";document.body.appendChild(d);setTimeout(function(){d.remove()},3500)}
+function blobB64(f){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(String(r.result).split(",")[1])};r.onerror=rej;r.readAsDataURL(f)})}
+function waSend(c,f,mime,name,o){var p=phone(c&&c.phone);if(!p)return Promise.resolve("Add a phone number for this customer first.");return blobB64(f).then(function(b){return window.Android.sendFile(p,b,mime,name,"Receipt "+rno(o)+" from Shrifal & Co. Total Rs "+fmt(tot(o)))})}
+function waDirect(kind){var o=ord(sheetId),f=kind==="image"?imgFile:pdfFile;if(!o||!f)return;waSend(cust(o.cid),f,kind==="image"?"image/png":"application/pdf",kind==="image"?imgName(o):rcName(o),o).then(function(r){sheetMsg(r==="ok"?"WhatsApp opened. Tap Send.":r)}).catch(function(){sheetMsg("Could not open WhatsApp.")})}
+function waQuick(id){var o=ord(id);if(!o)return;var c=cust(o.cid);
+ if(c&&!c.wa){var l=rcLink(o);if(!l){toast("Add a phone number for this customer first.");return}
+  c.wa=true;save();var a=document.createElement("a");a.href=l;a.target="_blank";a.rel="noopener";document.body.appendChild(a);a.click();a.remove();toast("Chat opened with the receipt link. Tap Send. From the next order the receipt image goes straight to this chat.");return}
+ toast("Preparing receipt…");mkImg(o).then(function(r){return waSend(c,r.file,"image/png",imgName(o),o)}).then(function(r){if(r!=="ok")toast(r)}).catch(function(){toast("Could not prepare the receipt.")})}
 function copyImg(){if(!imgFile)return;
  try{navigator.clipboard.write([new ClipboardItem({"image/png":imgFile})]).then(function(){sheetMsg("Image copied. Open the customer’s chat, press and hold the message box and tap Paste.")},function(){sheetMsg("Copy is blocked here. Use Save image instead.")})}catch(x){sheetMsg("Copy is not supported here. Use Save image instead.")}}
 function render(){
  document.getElementById("today").textContent="Today: "+fd(today())+" · "+data.length+" customers · "+orders.length+" orders";
  var tabs=[["today","Today"],["cust","Customers"],["ord","Orders"],["dash","Dashboard"]];
- document.getElementById("nav").innerHTML=tabs.map(function(t){return'<button data-v="'+t[0]+'"'+(view===t[0]||(view==="cf"&&t[0]==="cust")||(view==="of"&&t[0]==="ord")?' aria-current="page"':"")+'>'+t[1]+'</button>'}).join("");
+ document.getElementById("nav").innerHTML=tabs.map(function(t){return'<button data-v="'+t[0]+'"'+(view===t[0]||(view==="cf"&&t[0]==="cust")||(view==="of"&&t[0]==="ord")||(view==="cp"&&t[0]==="cust")?' aria-current="page"':"")+'>'+t[1]+'</button>'}).join("");
  var h=okStore?"":'<div class="warn">This browser is blocking saved data. Anything you enter will be lost when you close the page. Use Backup often.</div>';
- h+={today:vToday,cust:vCust,ord:vOrd,dash:vDash,cf:vCf,of:vOf}[view]();
+ h+={today:vToday,cust:vCust,ord:vOrd,dash:vDash,cf:vCf,of:vOf,cp:vCp}[view]();
  document.getElementById("app").innerHTML=h
 }
 function pill(t,c){return'<span class="pill '+(c||"")+'">'+esc(t)+'</span>'}
@@ -219,10 +237,10 @@ function ccard(c,fu){var p=phone(c.phone),od=c.fu&&c.fu<today(),last=orders.filt
  (c.use?'<div class="meta">Uses '+esc(c.use)+' a day'+(c.rate?' at Rs '+esc(c.rate):"")+'</div>':"")+
  (n?'<div class="meta">'+n+' orders · last '+fd(last.date)+' · '+esc(lt(last))+'</div>':'<div class="meta">No orders yet</div>')+
  (c.fu?'<div class="meta'+(od&&fu?' over':"")+'">Follow up: '+fd(c.fu)+(od?' (overdue)':"")+'</div>':"")+(c.notes?'<div class="meta">'+esc(c.notes)+'</div>':"")+
- '<div class="acts">'+(p?'<a class="btn sm go" href="tel:+'+p+'">Call</a><a class="btn sm alt" target="_blank" rel="noopener" href="https://wa.me/'+p+'">WhatsApp</a>':"")+
+ '<div class="acts"><button class="btn sm go" data-a="cp" data-id="'+esc(c.id)+'">Profile</button>'+(p?'<a class="btn sm alt" href="tel:+'+p+'">Call</a><a class="btn sm alt" target="_blank" rel="noopener" href="https://wa.me/'+p+'">WhatsApp</a>':"")+
  '<button class="btn sm" data-a="no" data-id="'+esc(c.id)+'">+ Order</button><button class="btn sm alt" data-a="ec" data-id="'+esc(c.id)+'">Edit</button></div></div>'}
 function ocard(o){var c=cust(o.cid)||{name:"(deleted customer)"},t=tot(o);
- return'<div class="card"><b>'+esc(c.name)+'</b>'+pill(o.done?"Delivered":"To deliver",o.done?"g":"y")+pill(o.pay,o.pay==="Paid"?"g":"r")+
+ return'<div class="card">'+(cust(o.cid)?'<button class="lnk" data-a="cp" data-id="'+esc(o.cid)+'">'+esc(c.name)+'</button>':'<b>'+esc(c.name)+'</b>')+pill(o.done?"Delivered":"To deliver",o.done?"g":"y")+pill(o.pay,o.pay==="Paid"?"g":"r")+
  '<div class="meta">Order '+fd(o.date)+' · Delivery '+(o.ddate?fd(o.ddate):"not set")+' · '+rno(o)+'</div><div class="meta">'+esc(lt(o))+' · <b>Rs '+fmt(t)+'</b></div>'+(o.note?'<div class="meta">'+esc(o.note)+'</div>':"")+
  '<div class="acts">'+cBtn(o,0,"go")+cBtn(o,1,"alt")+rcBtn(o,"alt")+(o.done?"":'<button class="btn sm go" data-a="dlv" data-id="'+o.id+'">Mark delivered</button>')+(o.pay==="Paid"?"":'<button class="btn sm go" data-a="paid" data-id="'+o.id+'">Mark paid</button>')+'<button class="btn sm alt" data-a="eo" data-id="'+o.id+'">Edit</button></div></div>'}
 function vToday(){var t=today(),pend=orders.filter(function(o){return!o.done}).sort(function(a,b){return(a.ddate||"9")<(b.ddate||"9")?-1:1}),
@@ -231,6 +249,30 @@ function vToday(){var t=today(),pend=orders.filter(function(o){return!o.done}).s
  return'<h2>Deliveries to make ('+pend.length+')</h2>'+(pend.length?pend.map(ocard).join(""):'<div class="empty">No pending deliveries.</div>')+
  '<h2>Follow-ups due ('+fus.length+')</h2>'+(fus.length?fus.map(function(c){return ccard(c,true)}).join(""):'<div class="empty">Nothing due. Set a follow-up date when you save a customer.</div>')+
  '<h2>Payments pending ('+un.length+' · Rs '+fmt(un.reduce(function(s,o){return s+tot(o)},0))+')</h2>'+(un.length?un.map(ocard).join(""):'<div class="empty">Nothing pending.</div>')}
+function dd(a,b){return Math.round((Date.parse(b+"T00:00:00Z")-Date.parse(a+"T00:00:00Z"))/864e5)}
+function pcs(o){return(o.lines||[]).reduce(function(s,l){return s+(Number(l.qty)||0)},0)}
+function ago(d){var n=dd(d,today());return n<=0?"today":n===1?"yesterday":n+" days ago"}
+function tile(l,v,s,c){return'<div class="tile"><div class="tl">'+l+'</div><div class="tv'+(c?" "+c:"")+'">'+v+'</div>'+(s?'<div class="meta">'+s+'</div>':"")+'</div>'}
+function vCp(){var c=cust(profId);if(!c)return'<div class="empty">Customer not found.</div><button class="btn" data-a="back">Back</button>';
+ var os=orders.filter(function(o){return o.cid===c.id}).sort(function(a,b){return a.date<b.date?1:-1}),n=os.length,sum=0,due=0,pc=0,by={},mo={},p=phone(c.phone),M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+ os.forEach(function(o){var v=tot(o);sum+=v;pc+=pcs(o);if(o.pay!=="Paid")due+=v;(o.lines||[]).forEach(function(l){by[l.size]=(by[l.size]||0)+(Number(l.qty)||0)});var m=String(o.date).slice(0,7);mo[m]=mo[m]||{n:0,p:0,v:0};mo[m].n++;mo[m].p+=pcs(o);mo[m].v+=v});
+ var first=n?os[n-1].date:"",last=n?os[0].date:"",gap=n>1?Math.max(1,Math.round(dd(first,last)/(n-1))):0,unpaid=os.filter(function(o){return o.pay!=="Paid"}),oldest=unpaid.length?unpaid[unpaid.length-1]:null,
+ gr=SIZES.map(function(z){return z.charAt(0)==="E"?"XL":z.charAt(0)}).map(function(a,i){return a+" "+(by[SIZES[i]]||0)}).join(" · ");
+ var h='<button class="btn sm alt" data-a="back">‹ Customers</button>'+
+ '<div class="card"><b>'+esc(c.name)+'</b>'+pill(c.status,c.status==="Regular"||c.status==="Trial order"?"g":"")+(c.flag?pill(c.flag,c.flag==="Green"?"g":c.flag==="Red"?"r":"y"):"")+
+ '<div class="meta">'+esc(c.type)+' · '+esc(c.ward)+(c.area?' · '+esc(c.area):"")+'</div>'+(c.person?'<div class="meta">Contact: '+esc(c.person)+(c.phone?' · '+esc(c.phone):"")+'</div>':(c.phone?'<div class="meta">'+esc(c.phone)+'</div>':""))+
+ (c.use?'<div class="meta">Uses '+esc(c.use)+' a day'+(c.rate?' at Rs '+esc(c.rate):"")+'</div>':"")+(c.notes?'<div class="meta">'+esc(c.notes)+'</div>':"")+
+ '<div class="acts">'+(p?'<a class="btn sm go" href="tel:+'+p+'">Call</a><a class="btn sm alt" target="_blank" rel="noopener" href="https://wa.me/'+p+'">WhatsApp</a>':"")+'<button class="btn sm" data-a="no" data-id="'+esc(c.id)+'">+ Order</button><button class="btn sm alt" data-a="ec" data-id="'+esc(c.id)+'">Edit</button>'+(window.Android&&p?'<button class="btn sm alt" data-a="wat" data-id="'+esc(c.id)+'">'+(c.wa?"Direct send: ON":"Chat already exists")+'</button>':"")+'</div>'+(window.Android&&p?'<div class="meta">'+(c.wa?"Send receipt puts the receipt image straight into this customer’s chat. Tap the button above to switch this off.":"First Send receipt opens the chat with a text link. If this customer already has a chat in WhatsApp, tap Chat already exists.")+'</div>':"")+'</div>';
+ if(!n)return h+'<div class="empty">No orders yet for this customer.</div>';
+ h+='<div class="tiles">'+tile("Orders",n,"Since "+fd(first))+tile("Total business","Rs "+fmt(sum),"Average Rs "+fmt(Math.round(sum/n))+" per order")+
+ tile("Last order",fd(last),ago(last))+tile("Orders come",n>1?"Every ~"+gap+" days":"First order","")+
+ tile("Coconuts",fmt(pc)+" pcs",gr)+tile("Payment due","Rs "+fmt(due),oldest?"Oldest unpaid: "+ago(oldest.date):"All paid",due>0?"due":"")+'</div>';
+ var ms=Object.keys(mo).sort().reverse();
+ h+='<h2>Month by month</h2><div class="card"><table class="mtbl"><tr><th>Month</th><th>Orders</th><th>Pieces</th><th>Amount</th></tr>'+ms.map(function(m){var x=mo[m];return'<tr><td>'+M[Number(m.slice(5,7))-1]+' '+m.slice(0,4)+'</td><td>'+x.n+'</td><td>'+fmt(x.p)+'</td><td>Rs '+fmt(x.v)+'</td></tr>'}).join("")+'</table></div>';
+ h+='<h2>Transactions ('+n+')</h2>'+os.map(function(o){return'<div class="card"><b>'+fd(o.date)+'</b>'+pill(o.done?"Delivered":"To deliver",o.done?"g":"y")+pill(o.pay,o.pay==="Paid"?"g":"r")+
+ '<div class="meta">'+rno(o)+(o.ddate?' · Delivery '+fd(o.ddate):"")+'</div><div class="meta">'+esc(lt(o))+' · <b>Rs '+fmt(tot(o))+'</b></div>'+(o.note?'<div class="meta">'+esc(o.note)+'</div>':"")+
+ '<div class="acts">'+rcBtn(o,"alt")+(o.done?"":'<button class="btn sm go" data-a="dlv" data-id="'+o.id+'">Mark delivered</button>')+(o.pay==="Paid"?"":'<button class="btn sm go" data-a="paid" data-id="'+o.id+'">Mark paid</button>')+'<button class="btn sm alt" data-a="eo" data-id="'+o.id+'">Edit</button></div></div>'}).join("");
+ return h}
 function vCust(){var q=filt.q.toLowerCase(),r=data.filter(function(c){return(!q||(c.name+" "+c.area+" "+c.person).toLowerCase().indexOf(q)>-1)&&(!filt.st||c.status===filt.st)&&(!filt.wd||c.ward===filt.wd)});
  return'<h2>Customers ('+r.length+')</h2><button class="btn go" data-a="nc" style="width:100%">+ Add customer</button><input id="q" style="margin-top:10px" placeholder="Search name or area" value="'+esc(filt.q)+'" aria-label="Search">'+
  '<div class="row" style="margin-top:8px"><select id="fs" aria-label="Status filter"><option value="">All statuses</option>'+opt(STAT,filt.st)+'</select><select id="fw" aria-label="Ward filter"><option value="">All wards</option>'+opt(WARDS,filt.wd)+'</select></div>'+
@@ -290,6 +332,8 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");i
  var a=b.dataset.a,id=b.dataset.id;if(!a)return;
  if(a==="nc"){view="cf";editId=null;render();window.scrollTo(0,0)}
  else if(a==="ec"){view="cf";editId=id;render();window.scrollTo(0,0)}
+ else if(a==="wat"){var cw=cust(id);if(cw){cw.wa=!cw.wa;save();render()}}
+ else if(a==="cp"){view="cp";profId=id;editId=null;render();window.scrollTo(0,0)}
  else if(a==="sc")saveC();
  else if(a==="back")go(view==="of"?"ord":"cust");
  else if(a==="dc"){if(arm===editId){var has=orders.some(function(o){return o.cid===editId});if(has){msg="This customer has orders. Delete the orders first.";arm=null;render()}else{data=data.filter(function(x){return x.id!==editId});save();go("cust")}}else{arm=editId;render()}}
@@ -306,6 +350,9 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");i
  else if(a==="rcshareimg"){var o3=ord(sheetId);if(o3)shareFile(imgFile,imgName(o3),"image")}
  else if(a==="rcsaveimg"){var o4=ord(sheetId);if(o4)saveFile(imgFile,imgName(o4),"image")}
  else if(a==="rccopy")copyImg();
+ else if(a==="rcwaimg")waDirect("image");
+ else if(a==="rcwapdf")waDirect("pdf");
+ else if(a==="waq")waQuick(id);
  else if(a==="bkpdf")doBkPdf();
  else if(a==="copy"){var s=JSON.stringify({v:2,customers:data,orders:orders}),m=document.getElementById("bkmsg");
   function ok(){m.textContent="Backup copied. Paste it into WhatsApp or Notes."}
@@ -320,7 +367,7 @@ document.addEventListener("input",function(e){var t=e.target;
  else if(/^[qr]\d$/.test(t.id))totalNow()});
 document.addEventListener("change",function(e){if(e.target.id==="fs"){filt.st=e.target.value;render()}if(e.target.id==="fw"){filt.wd=e.target.value;render()}});
 load();render();
-if("serviceWorker" in navigator)window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
+
 </script>
 </body>
 </html>
