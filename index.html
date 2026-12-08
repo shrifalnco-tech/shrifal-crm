@@ -112,7 +112,7 @@ function tot(o){return(o.lines||[]).reduce(function(s,l){return s+(Number(l.qty)
 function lt(o){return(o.lines||[]).filter(function(l){return Number(l.qty)}).map(function(l){return l.qty+" "+l.size}).join(", ")||"no items"}
 function load(){loadCfg();try{localStorage.setItem("t","1");localStorage.removeItem("t");data=JSON.parse(localStorage.getItem(KEY)||"[]");orders=JSON.parse(localStorage.getItem(OKEY)||"[]")}catch(e){okStore=false;data=[];orders=[]}
  var ch=false;data.forEach(function(c){if(c.qty&&!c.mig){orders.push({id:"m"+c.id,cid:c.id,date:c.visit||today(),ddate:c.ddate||"",lines:[{size:c.size&&c.size!=="Not set"?c.size:"Medium",qty:Number(c.qty),rate:Number(c.orate)||0}],pay:c.pay==="Paid"?"Paid":"Pay later",mode:"",done:false,note:""});c.mig=1;ch=true}});if(ch)save()}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(data));localStorage.setItem(OKEY,JSON.stringify(orders))}catch(e){okStore=false}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(data));localStorage.setItem(OKEY,JSON.stringify(orders))}catch(e){okStore=false}syncRemind()}
 function go(v,c){view=v;editId=null;editOid=null;tpl=null;preC=c||null;arm=null;msg="";render();window.scrollTo(0,0)}
 function rno(o){return"SC-"+String(o.date||today()).replace(/-/g,"")+"-"+String(o.id).slice(-3)}
 function rcView(o){var c=cust(o.cid)||{name:""},P={n:rno(o),c:c.name,d:o.date,e:o.ddate||"",p:o.pay,m:o.mode||"",t:o.note||"",l:(o.lines||[]).filter(function(l){return Number(l.qty)}).map(function(l){return[l.size,Number(l.qty),Number(l.rate)]})},b=btoa(unescape(encodeURIComponent(JSON.stringify(P)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");return (location.host==="appassets.androidplatform.net"?"https://shrifalnco-tech.github.io/shrifal-crm/":new URL("./",location.href).href)+"r.html"+"#"+b}
@@ -246,9 +246,9 @@ function render(){
  document.getElementById("app").innerHTML=h
 }
 function pill(t,c){return'<span class="pill '+(c||"")+'">'+esc(t)+'</span>'}
-var APP_V="3.5 · nuts goal",CKEY="shrifal_cfg_v1",CFG={cost:{"Small":26,"Medium":36,"Large":36,"Extra Large":0},cd:7,goal:100000,apn:7},tpl=null;
+var APP_V="3.6 · order reminders",CKEY="shrifal_cfg_v1",CFG={cost:{"Small":26,"Medium":36,"Large":36,"Extra Large":0},cd:7,goal:100000,apn:7,rh:8,rn:1},tpl=null;
 var ROUTES=[["","Not set"],["R1","R1 · Laxmipuri, Dasara Chowk, Shahupuri"],["R2","R2 · Mangalwar Peth, Rajarampuri"],["R3","R3 · Nagalapark, Tarabai Park, Rankala, Ruikar Colony"],["Other","Other"]];
-function loadCfg(){try{var c=JSON.parse(localStorage.getItem(CKEY)||"null");if(c&&c.cost){CFG.cost=Object.assign({},CFG.cost,c.cost);if(c.cd!=null&&c.cd!=="")CFG.cd=Number(c.cd);if(c.goal!=null&&c.goal!=="")CFG.goal=Number(c.goal);if(c.apn!=null&&c.apn!=="")CFG.apn=Number(c.apn)||7}}catch(e){}}
+function loadCfg(){try{var c=JSON.parse(localStorage.getItem(CKEY)||"null");if(c&&c.cost){CFG.cost=Object.assign({},CFG.cost,c.cost);if(c.cd!=null&&c.cd!=="")CFG.cd=Number(c.cd);if(c.goal!=null&&c.goal!=="")CFG.goal=Number(c.goal);if(c.apn!=null&&c.apn!=="")CFG.apn=Number(c.apn)||7;if(c.rh!=null&&c.rh!=="")CFG.rh=Number(c.rh);if(c.rn===0||c.rn===1)CFG.rn=c.rn}}catch(e){}}
 function saveCfg(){try{localStorage.setItem(CKEY,JSON.stringify(CFG))}catch(e){}}
 function addDays(s,n){return new Date(Date.parse(s+"T00:00:00Z")+n*864e5).toISOString().slice(0,10)}
 function credDays(c){return c&&c.cd!==""&&c.cd!=null&&!isNaN(Number(c.cd))?Number(c.cd):CFG.cd}
@@ -286,6 +286,28 @@ function nutCard(tp,tq){var gl=Number(CFG.goal)||0,apn=Number(CFG.apn)||7,t=toda
  var has=ks.filter(function(k){return pm[k]>0}),av=has.length?Math.round(has.reduce(function(a,k){return a+pm[k]},0)/has.length):0;
  h+='<h3>Nuts per month'+(av?' · average '+fmt(av):'')+'</h3>'+ks.map(function(k){var v=pm[k]||0,p3=Math.min(100,v/gn*100);return'<div class="meta">'+MON[Number(k.slice(5,7))-1].slice(0,3)+' '+k.slice(0,4)+' · <b>'+fmt(v)+' nuts</b> ('+p3.toFixed(0)+'%)</div><div class="bar"><i style="width:'+p3+'%"></i></div>'}).join("");
  return h+'</div>'}
+function dlast(o){return o.ddate||o.date}
+function cadence(c){var ds=[],seen={};orders.filter(function(o){return o.cid===c.id}).forEach(function(o){var d=dlast(o);if(!seen[d]){seen[d]=1;ds.push(d)}});ds.sort();if(ds.length<2)return null;
+ var g=[],i;for(i=1;i<ds.length;i++)g.push(dd(ds[i-1],ds[i]));g=g.slice(-6).sort(function(a,b){return a-b});
+ var m=g.length%2?g[(g.length-1)/2]:(g[g.length/2-1]+g[g.length/2])/2,gap=Math.max(1,Math.round(m)),last=ds[ds.length-1];return{gap:gap,last:last,next:addDays(last,gap),n:ds.length}}
+function remindList(){var t=today(),out=[];data.forEach(function(c){if(c.status==="Not interested")return;var cd=cadence(c);if(!cd)return;if(dd(cd.last,t)>cd.gap*4+14)return;
+ var lo=orders.filter(function(o){return o.cid===c.id}).sort(function(a,b){return dlast(a)<dlast(b)?1:-1})[0];out.push({c:c,gap:cd.gap,last:cd.last,next:cd.next,n:cd.n,days:dd(t,cd.next),lo:lo})});return out.sort(function(a,b){return a.days-b.days})}
+function askLink(c,mr){var p=phone(c.phone);if(!p)return"";var nm=c.person||c.name,tx=mr?"Namaskar "+nm+", Shrifal & Co. kadun. Aaplyala coconut che order havay ka? Kiti pahijet te sanga, mi delivery plan karto. \ud83d\ude4f":"Hello "+nm+", this is Shrifal & Co. Do you need coconuts for your next order? Tell me the quantity and I will plan the delivery. \ud83d\ude4f";return"https://wa.me/"+p+"?text="+encodeURIComponent(tx)}
+function askBtn(c,mr,cls){var l=askLink(c,mr);return l?'<a class="btn sm '+cls+'" target="_blank" rel="noopener" href="'+l+'">'+(mr?"Ask MR":"Ask EN")+'</a>':""}
+function remindBlock(){var L=remindList(),due=L.filter(function(x){return x.days<=0}),soon=L.filter(function(x){return x.days>0&&x.days<=3}),h='<h2>Expected orders ('+due.length+' due)</h2>';
+ if(!L.length)return h+'<div class="empty">The app learns how often a customer orders after 2 or more orders from them.</div>';
+ if(!due.length&&!soon.length)return h+'<div class="empty">Nobody is due in the next 3 days.</div>';
+ return h+due.concat(soon).map(function(x){var c=x.c;return'<div class="card"><button class="lnk" data-a="cp" data-id="'+esc(c.id)+'">'+esc(c.name)+'</button>'+(x.days<0?pill("Overdue "+(-x.days)+"d","r"):x.days===0?pill("Due today","r"):pill("Due "+dow(x.next),"y"))+
+ '<div class="meta">Orders about every '+x.gap+' day'+(x.gap>1?'s':'')+' · last '+dow(x.last)+' '+fd(x.last)+(x.n<3?' · few orders so far':'')+'</div><div class="meta">Expected '+dow(x.next)+' '+fd(x.next)+'</div>'+
+ '<div class="acts">'+askBtn(c,1,"go")+askBtn(c,0,"alt")+(x.lo?'<button class="btn sm alt" data-a="rep" data-id="'+x.lo.id+'">Repeat last</button>':"")+'<button class="btn sm alt" data-a="no" data-id="'+esc(c.id)+'">+ Order</button></div></div>'}).join("")}
+function dnames(l){var a=l.slice(0,4).map(function(x){return x.c.name+" (every "+x.gap+" d)"}).join(", ");return a+(l.length>4?" +"+(l.length-4)+" more":"")}
+function remindPlan(){var t=today(),L=remindList(),plan=[],i;for(i=0;i<7;i++){var D=addDays(t,i),due=L.filter(function(x){return i===0?x.next<=D:x.next===D}),soon=L.filter(function(x){return x.next>D&&dd(D,x.next)<=3}),parts=[];
+  if(!due.length&&!soon.length)continue;
+  if(due.length)parts.push((i===0?"Due today: ":"Due: ")+dnames(due));
+  if(soon.length)parts.push("Coming: "+soon.slice(0,4).map(function(x){return x.c.name+" "+dow(x.next)}).join(", "));
+  plan.push({d:D,t:"Orders to chase · "+new Date(D+"T00:00:00Z").toLocaleDateString("en-IN",{weekday:"long",timeZone:"UTC"}),b:parts.join("\n")})}
+ return plan}
+function syncRemind(){if(!(window.Android&&window.Android.setReminders))return;try{window.Android.setReminders(JSON.stringify(remindPlan()),Number(CFG.rh)||8,CFG.rn===0?0:1)}catch(e){}}
 function ccard(c,fu){var p=phone(c.phone),od=c.fu&&c.fu<today(),last=orders.filter(function(o){return o.cid===c.id}).sort(function(a,b){return a.date<b.date?1:-1})[0],n=orders.filter(function(o){return o.cid===c.id}).length;
  return'<div class="card"><b>'+esc(c.name)+'</b>'+pill(c.status,c.status==="Regular"||c.status==="Trial order"?"g":"")+(c.flag?pill(c.flag,c.flag==="Green"?"g":c.flag==="Red"?"r":"y"):"")+
  '<div class="meta">'+esc(c.type)+' · '+esc(c.ward)+(c.area?' · '+esc(c.area):"")+(c.route?' · '+esc(c.route):"")+'</div>'+
@@ -304,7 +326,7 @@ function vToday(){var t=today(),pend=orders.filter(function(o){return!o.done}).s
  un=orders.filter(function(o){return o.pay!=="Paid"}),ovc={};
  un.forEach(function(o){var n=odays(o);if(n&&cust(o.cid)){var k=ovc[o.cid]=ovc[o.cid]||{c:cust(o.cid),sum:0,max:0};k.sum+=tot(o);if(n>k.max)k.max=n}});
  var ovl=Object.keys(ovc).sort(function(a,b){return ovc[b].max-ovc[a].max}),ovs=ovl.reduce(function(s,k){return s+ovc[k].sum},0);
- return packBlock(pend)+
+ return remindBlock()+packBlock(pend)+
  '<h2>Payments overdue ('+ovl.length+' · Rs '+fmt(ovs)+')</h2>'+(ovl.length?ovl.map(function(k){var x=ovc[k];return'<div class="card"><button class="lnk" data-a="cp" data-id="'+esc(k)+'">'+esc(x.c.name)+'</button>'+pill("Overdue "+x.max+"d","r")+'<div class="meta">Rs '+fmt(x.sum)+' overdue · credit '+credDays(x.c)+' days</div><div class="acts">'+remBtn(x.c,1,"go")+remBtn(x.c,0,"alt")+'<button class="btn sm alt" data-a="cp" data-id="'+esc(k)+'">Profile</button></div></div>'}).join(""):'<div class="empty">No overdue payments.</div>')+
  '<h2>Follow-ups due ('+fus.length+')</h2>'+(fus.length?fus.map(function(c){return ccard(c,true)}).join(""):'<div class="empty">Nothing due. Set a follow-up date when you save a customer.</div>')+
  '<h2>Payments pending ('+un.length+' · Rs '+fmt(un.reduce(function(s,o){return s+tot(o)},0))+')</h2>'+(un.length?un.map(ocard).join(""):'<div class="empty">Nothing pending.</div>')}
@@ -324,7 +346,7 @@ function vCp(){var c=cust(profId);if(!c)return'<div class="empty">Customer not f
  '<div class="acts">'+(p?'<a class="btn sm go" href="tel:+'+p+'">Call</a><a class="btn sm alt" target="_blank" rel="noopener" href="https://wa.me/'+p+'">WhatsApp</a>':"")+'<button class="btn sm" data-a="no" data-id="'+esc(c.id)+'">+ Order</button>'+(n?'<button class="btn sm alt" data-a="rep" data-id="'+os[0].id+'">Repeat last</button>':"")+remBtn(c,1,"alt")+remBtn(c,0,"alt")+'<button class="btn sm alt" data-a="ec" data-id="'+esc(c.id)+'">Edit</button>'+(window.Android&&p?'<button class="btn sm alt" data-a="wat" data-id="'+esc(c.id)+'">'+(c.wa?"Direct send: ON":"Chat already exists")+'</button>':"")+'</div>'+(window.Android&&p?'<div class="meta">'+(c.wa?"Send receipt puts the receipt image straight into this customer’s chat. Tap the button above to switch this off.":"First Send receipt opens the chat with a text link. If this customer already has a chat in WhatsApp, tap Chat already exists.")+'</div>':"")+'</div>';
  if(!n)return h+'<div class="empty">No orders yet for this customer.</div>';
  h+='<div class="tiles">'+tile("Orders",n,"Since "+fd(first))+tile("Total business","Rs "+fmt(sum),"Average Rs "+fmt(Math.round(sum/n))+" per order")+
- tile("Last order",fd(last),ago(last))+tile("Orders come",n>1?"Every ~"+gap+" days":"First order","")+
+ tile("Last order",fd(last),ago(last))+(function(){var cd=cadence(c);return tile("Orders come",cd?"Every ~"+cd.gap+" days":"First order",cd?"Next expected "+dow(cd.next)+" "+fd(cd.next):"")})()+
  tile("Coconuts",fmt(pc)+" pcs",gr)+tile("Payment due","Rs "+fmt(due),(function(){var x=ovInfo(unpaid);return x.m?"Overdue Rs "+fmt(x.s)+" · oldest "+x.m+" days":(oldest?"Due by "+fd(dueOn(oldest)):"All paid")})(),due>0?"due":"")+
  (function(){var p2=0,rv=0,k=0;os.forEach(function(o){var f=profit(o);p2+=f.p;rv+=f.rev;k+=f.cnt});return tile("Profit",k?"Rs "+fmt(p2):"—",k?(rv?(p2/rv*100).toFixed(1)+"% margin":""):"Set buying cost in Dashboard",p2<0?"due":"")})()+tile("Credit terms",credDays(c)+" days","Payment due after delivery")+'</div>';
  var ms=Object.keys(mo).sort().reverse();
@@ -401,6 +423,7 @@ function vDash(){var t=today(),mo=t.slice(0,7),sales=0,msales=0,out=0,by={},cs={
  '<div class="stats"><div class="stat"><span>Payments pending</span><strong>Rs '+fmt(out)+'</strong></div><div class="stat"><span>Overdue</span><strong style="color:var(--warn)">Rs '+fmt(ovd)+'</strong></div><div class="stat"><span>Orders</span><strong>'+orders.length+'</strong></div>'+
  '<div class="stat"><span>Customers visited</span><strong>'+data.filter(function(c){return c.visit}).length+'</strong></div><div class="stat"><span>Trial + regular</span><strong>'+data.filter(function(c){return c.status==="Trial order"||c.status==="Regular"}).length+'</strong></div></div>'+
  '<h2>Buying cost and credit</h2><div class="card"><div class="meta">Used for profit and overdue payments.</div>'+SIZES.map(function(s,i){return'<div class="ln"><b>'+s+'</b><input id="cost'+i+'" type="number" inputmode="decimal" min="0" step="0.5" placeholder="Cost Rs/pc" value="'+(CFG.cost[s]||"")+'" aria-label="'+s+' buying cost"></div>'}).join("")+'<label for="goal">Monthly profit goal (Rs)</label><input id="goal" type="number" inputmode="numeric" min="0" step="1000" value="'+(CFG.goal||"")+'"><label for="apn">Average profit per nut (Rs)</label><input id="apn" type="number" inputmode="decimal" min="0.5" step="0.5" value="'+(CFG.apn||7)+'"><label for="cdd">Default credit days</label><input id="cdd" type="number" inputmode="numeric" min="0" max="60" value="'+CFG.cd+'"><div class="acts" style="margin-top:10px"><button class="btn go" data-a="svcfg">Save costs</button></div></div>'+
+ (window.Android&&window.Android.setReminders?'<h2>Daily order reminder</h2><div class="card"><div class="meta">A phone notification each morning: which customers are due to order, based on how often they order.</div><div class="row"><div><label for="rn">Reminder</label><select id="rn"><option value="1"'+(CFG.rn===0?"":" selected")+'>On</option><option value="0"'+(CFG.rn===0?" selected":"")+'>Off</option></select></div><div><label for="rh">Time</label><select id="rh">'+[5,6,7,8,9,10,11,12,16,18,20].map(function(h2){return'<option value="'+h2+'"'+(h2===(Number(CFG.rh)||8)?" selected":"")+'>'+(h2>12?h2-12:h2)+(h2>=12?" PM":" AM")+'</option>'}).join("")+'</select></div></div><div class="acts" style="margin-top:10px"><button class="btn go" data-a="svrem">Save reminder</button><button class="btn alt" data-a="tstrem">Send a test</button></div><div class="meta">Open the app at least once a week so the reminders stay up to date.</div></div>':"")+''+
  '<h2>Pieces sold by size</h2><div class="wrap"><table>'+sz+'</table></div><h2>Top customers</h2><div class="wrap"><table>'+(top||'<tr><td class="empty">No orders yet</td></tr>')+'</table></div>'+
  '<h2>By ward</h2><div class="wrap"><table><tr><th>Ward</th><th>Found</th><th>Visited</th><th>Active</th></tr>'+(wr||'<tr><td colspan="4" class="empty">No data yet</td></tr>')+'</table></div><h2>By status</h2><div class="wrap"><table>'+sc+'</table></div>'+
  '<h2>Backup</h2><div class="meta">Data is saved only in this browser. Copy a backup every few days and send it to yourself on WhatsApp.</div><div class="acts"><button class="btn" data-a="copy">Copy backup</button><button class="btn alt" data-a="bkpdf">Save backup PDF</button></div>'+
@@ -429,6 +452,8 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");i
  else if(a==="cald"){calD=id;calM=id.slice(0,7);render()}
  else if(a==="rep"){var ro=ord(id);if(ro){tpl=ro;view="of";editOid=null;editId=null;preC=ro.cid;render();window.scrollTo(0,0)}}
  else if(a==="svcfg"){SIZES.forEach(function(z,i){CFG.cost[z]=Number(val("cost"+i))||0});var cdv=val("cdd");CFG.cd=cdv===""?7:Math.max(0,Number(cdv)||0);CFG.goal=Math.max(0,Number(val("goal"))||0);CFG.apn=Math.max(.5,Number(val("apn"))||7);saveCfg();render();toast("Costs saved.")}
+ else if(a==="svrem"){CFG.rn=val("rn")==="0"?0:1;CFG.rh=Number(val("rh"))||8;saveCfg();syncRemind();toast(CFG.rn?"Reminder saved.":"Reminder is off.")}
+ else if(a==="tstrem"){toast(window.Android.testNotification()==="ok"?"Test sent. Look at your notifications.":"Could not send.")}
  else if(a==="rstupd"){toast(window.Android.resetUpdate()==="ok"?"Reset done. Close and open the app again.":"Could not reset.")}
  else if(a==="cp"){view="cp";profId=id;editId=null;render();window.scrollTo(0,0)}
  else if(a==="sc")saveC();
@@ -457,14 +482,14 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");i
   try{navigator.clipboard.writeText(s).then(ok,man)}catch(x){man()}}
  else if(a==="restore"){var m2=document.getElementById("bkmsg");try{var inc=JSON.parse(document.getElementById("bk").value),ic=Array.isArray(inc)?inc:inc.customers,io=Array.isArray(inc)?[]:(inc.orders||[]);
   var hc={},ho={};data.forEach(function(x){hc[x.id]=1});orders.forEach(function(x){ho[x.id]=1});var n=0;
-  ic.forEach(function(x){if(x&&x.id&&x.name&&!hc[x.id]){data.push(x);n++}});io.forEach(function(x){if(x&&x.id&&!ho[x.id]){orders.push(x);n++}});if(!Array.isArray(inc)&&inc.cfg&&inc.cfg.cost){CFG.cost=Object.assign({},CFG.cost,inc.cfg.cost);if(inc.cfg.cd!=null)CFG.cd=Number(inc.cfg.cd)||7;if(inc.cfg.goal!=null)CFG.goal=Number(inc.cfg.goal)||0;if(inc.cfg.apn!=null)CFG.apn=Number(inc.cfg.apn)||7;if(inc.cfg.gmode==='month'||inc.cfg.gmode==='total')CFG.gmode=inc.cfg.gmode;if(typeof inc.cfg.gdate==='string')CFG.gdate=inc.cfg.gdate;saveCfg()}save();render();document.getElementById("bkmsg").textContent=n+" records restored."}catch(x){m2.textContent="That is not a valid backup. Paste the full backup text."}}
+  ic.forEach(function(x){if(x&&x.id&&x.name&&!hc[x.id]){data.push(x);n++}});io.forEach(function(x){if(x&&x.id&&!ho[x.id]){orders.push(x);n++}});if(!Array.isArray(inc)&&inc.cfg&&inc.cfg.cost){CFG.cost=Object.assign({},CFG.cost,inc.cfg.cost);if(inc.cfg.cd!=null)CFG.cd=Number(inc.cfg.cd)||7;if(inc.cfg.goal!=null)CFG.goal=Number(inc.cfg.goal)||0;if(inc.cfg.apn!=null)CFG.apn=Number(inc.cfg.apn)||7;if(inc.cfg.rh!=null)CFG.rh=Number(inc.cfg.rh)||8;if(inc.cfg.rn===0||inc.cfg.rn===1)CFG.rn=inc.cfg.rn;if(inc.cfg.gmode==='month'||inc.cfg.gmode==='total')CFG.gmode=inc.cfg.gmode;if(typeof inc.cfg.gdate==='string')CFG.gdate=inc.cfg.gdate;saveCfg()}save();render();document.getElementById("bkmsg").textContent=n+" records restored."}catch(x){m2.textContent="That is not a valid backup. Paste the full backup text."}}
 });
 document.addEventListener("input",function(e){var t=e.target;
  if(t.id==="q"){filt.q=t.value;var p=t.selectionStart;render();var n=document.getElementById("q");n.focus();n.setSelectionRange(p,p)}
  else if(t.id==="oq"){filt.oq=t.value;var p2=t.selectionStart;render();var n2=document.getElementById("oq");n2.focus();n2.setSelectionRange(p2,p2)}
  else if(/^[qr]\d$/.test(t.id))totalNow()});
 document.addEventListener("change",function(e){if(e.target.id==="fs"){filt.st=e.target.value;render()}if(e.target.id==="fw"){filt.wd=e.target.value;render()}});
-load();render();
+load();render();syncRemind();
 if("serviceWorker" in navigator&&location.host!=="appassets.androidplatform.net")window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
 </script>
 </body>
