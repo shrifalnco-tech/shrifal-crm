@@ -84,6 +84,8 @@ h3{font:700 15px/1.3 system-ui,sans-serif;color:var(--brand);margin:16px 0 2px}
 .cd.sel{outline:3px solid var(--green)}
 .cnav{display:flex;align-items:center;gap:8px;margin:6px 0}
 .cnav b{flex:1;text-align:center;font-size:17px}
+.bar{height:12px;background:var(--line);border-radius:8px;overflow:hidden;margin:8px 0}
+.bar>i{display:block;height:100%;background:var(--green);border-radius:8px}
 </style>
 </head>
 <body>
@@ -244,15 +246,15 @@ function render(){
  document.getElementById("app").innerHTML=h
 }
 function pill(t,c){return'<span class="pill '+(c||"")+'">'+esc(t)+'</span>'}
-var APP_V="3.1 · 28 Nov 2026",CKEY="shrifal_cfg_v1",CFG={cost:{"Small":26,"Medium":36,"Large":36,"Extra Large":0},cd:7},tpl=null;
+var APP_V="3.5 · nuts goal",CKEY="shrifal_cfg_v1",CFG={cost:{"Small":26,"Medium":36,"Large":36,"Extra Large":0},cd:7,goal:100000,apn:7},tpl=null;
 var ROUTES=[["","Not set"],["R1","R1 · Laxmipuri, Dasara Chowk, Shahupuri"],["R2","R2 · Mangalwar Peth, Rajarampuri"],["R3","R3 · Nagalapark, Tarabai Park, Rankala, Ruikar Colony"],["Other","Other"]];
-function loadCfg(){try{var c=JSON.parse(localStorage.getItem(CKEY)||"null");if(c&&c.cost){CFG.cost=Object.assign({},CFG.cost,c.cost);if(c.cd!=null&&c.cd!=="")CFG.cd=Number(c.cd)}}catch(e){}}
+function loadCfg(){try{var c=JSON.parse(localStorage.getItem(CKEY)||"null");if(c&&c.cost){CFG.cost=Object.assign({},CFG.cost,c.cost);if(c.cd!=null&&c.cd!=="")CFG.cd=Number(c.cd);if(c.goal!=null&&c.goal!=="")CFG.goal=Number(c.goal);if(c.apn!=null&&c.apn!=="")CFG.apn=Number(c.apn)||7}}catch(e){}}
 function saveCfg(){try{localStorage.setItem(CKEY,JSON.stringify(CFG))}catch(e){}}
 function addDays(s,n){return new Date(Date.parse(s+"T00:00:00Z")+n*864e5).toISOString().slice(0,10)}
 function credDays(c){return c&&c.cd!==""&&c.cd!=null&&!isNaN(Number(c.cd))?Number(c.cd):CFG.cd}
 function dueOn(o){return addDays(o.ddate||o.date,credDays(cust(o.cid)))}
 function odays(o){if(o.pay==="Paid")return 0;var n=dd(dueOn(o),today());return n>0?n:0}
-function profit(o){var p=0,rev=0,cnt=0,all=true;(o.lines||[]).forEach(function(l){var q=Number(l.qty)||0;if(!q)return;var c=Number(CFG.cost[l.size])||0;if(c>0){p+=q*((Number(l.rate)||0)-c);rev+=q*(Number(l.rate)||0);cnt++}else all=false});return{p:p,rev:rev,cnt:cnt,all:all}}
+function profit(o){var p=0,rev=0,cnt=0,q2=0,all=true;(o.lines||[]).forEach(function(l){var q=Number(l.qty)||0;if(!q)return;var c=Number(CFG.cost[l.size])||0;if(c>0){p+=q*((Number(l.rate)||0)-c);rev+=q*(Number(l.rate)||0);cnt++;q2+=q}else all=false});return{p:p,rev:rev,cnt:cnt,all:all,q:q2}}
 function routeOf(o){var c=cust(o.cid);return c&&c.route?c.route:""}
 function dueList(c){return orders.filter(function(o){return o.cid===c.id&&o.pay!=="Paid"}).sort(function(a,b){return a.date<b.date?-1:1})}
 function ovInfo(l){var s=0,m=0;l.forEach(function(o){var n=odays(o);if(n){s+=tot(o);if(n>m)m=n}});return{s:s,m:m}}
@@ -269,6 +271,21 @@ function packBlock(pend){var by={},tp=0;SIZES.forEach(function(s){by[s]=0});pend
  h+='<div class="card"><b>Packing list</b><div class="meta">'+pend.length+' stops · '+fmt(tp)+' coconuts (15 per bag)</div><div class="wrap"><table>'+bags+'</table></div><div class="acts"><a class="btn sm go" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(packText(pend,by,tp))+'">Send packing list on WhatsApp</a></div></div>';
  var gr={};pend.forEach(function(o){var k=routeOf(o);(gr[k]=gr[k]||[]).push(o)});
  return h+["R1","R2","R3","Other",""].filter(function(k){return gr[k]}).map(function(k){var L=gr[k],lab=ROUTES.filter(function(r){return r[0]===k})[0][1],pc=L.reduce(function(s,o){return s+pcs(o)},0);return'<h3>'+(k?esc(lab):"No route set")+' · '+L.length+' stop'+(L.length>1?"s":"")+' · '+fmt(pc)+' pcs</h3>'+L.map(ocard).join("")}).join("")}
+function nutCard(tp,tq){var gl=Number(CFG.goal)||0,apn=Number(CFG.apn)||7,t=today(),ym=t.slice(0,7),mn=Number(t.slice(5,7)),y=Number(t.slice(0,4)),nd=new Date(Date.UTC(y,mn,0)).getUTCDate(),dn=Number(t.slice(8,10)),dl=nd-dn+1,pm={},
+ h='<h2>Nuts goal · '+MON[mn-1]+'</h2><div class="card">';
+ orders.forEach(function(o){var k=String(o.date).slice(0,7);pm[k]=(pm[k]||0)+pcs(o)});
+ if(!gl)return h+'<div class="meta">Set your monthly profit goal in Buying cost and credit below.</div></div>';
+ var gn=Math.ceil(gl/apn),sold=pm[ym]||0,pct=Math.min(100,sold/gn*100),rem=Math.max(0,gn-sold);
+ h+='<div class="big">'+fmt(sold)+' <span class="meta">of '+fmt(gn)+' nuts ('+pct.toFixed(0)+'%)</span></div><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct.toFixed(0)+'"><i style="width:'+pct+'%"></i></div>'+
+ '<div class="meta">Rs '+fmt(gl)+' profit at Rs '+apn+' profit per nut = <b>'+fmt(gn)+' nuts a month</b> (about '+fmt(Math.ceil(gn/nd))+' a day, '+fmt(Math.ceil(gn/nd*7))+' a week)</div>';
+ if(rem<=0)h+='<div class="meta"><b>Nut goal reached! \ud83c\udf89</b> '+fmt(sold-gn)+' extra nuts.</div>';
+ else{h+='<div class="meta">'+fmt(rem)+' nuts to go · '+dl+' day'+(dl>1?'s':'')+' left · needs about <b>'+fmt(Math.ceil(rem/dl))+' nuts a day</b></div>';
+  if(dn>1&&sold>0)h+='<div class="meta">At the pace so far you will sell about '+fmt(Math.round(sold/dn*nd))+' nuts this month.</div>'}
+ if(tq>0&&tp>0){var act=tp/tq;h+='<div class="meta">Your real profit so far is Rs '+act.toFixed(1)+' per nut. At that rate the goal needs '+fmt(Math.ceil(gl/act))+' nuts a month.</div>'}
+ var ks=[],i;for(i=5;i>=0;i--)ks.push(shiftM(ym,-i));
+ var has=ks.filter(function(k){return pm[k]>0}),av=has.length?Math.round(has.reduce(function(a,k){return a+pm[k]},0)/has.length):0;
+ h+='<h3>Nuts per month'+(av?' · average '+fmt(av):'')+'</h3>'+ks.map(function(k){var v=pm[k]||0,p3=Math.min(100,v/gn*100);return'<div class="meta">'+MON[Number(k.slice(5,7))-1].slice(0,3)+' '+k.slice(0,4)+' · <b>'+fmt(v)+' nuts</b> ('+p3.toFixed(0)+'%)</div><div class="bar"><i style="width:'+p3+'%"></i></div>'}).join("");
+ return h+'</div>'}
 function ccard(c,fu){var p=phone(c.phone),od=c.fu&&c.fu<today(),last=orders.filter(function(o){return o.cid===c.id}).sort(function(a,b){return a.date<b.date?1:-1})[0],n=orders.filter(function(o){return o.cid===c.id}).length;
  return'<div class="card"><b>'+esc(c.name)+'</b>'+pill(c.status,c.status==="Regular"||c.status==="Trial order"?"g":"")+(c.flag?pill(c.flag,c.flag==="Green"?"g":c.flag==="Red"?"r":"y"):"")+
  '<div class="meta">'+esc(c.type)+' · '+esc(c.ward)+(c.area?' · '+esc(c.area):"")+(c.route?' · '+esc(c.route):"")+'</div>'+
@@ -371,19 +388,19 @@ function vOf(){var o=editOid?ord(editOid):null,tp=(!o&&tpl)?tpl:null,src=o||tp,c
  '<div class="row"><div><label for="o_p">Payment</label><select id="o_p">'+opt(["Pay later","Paid"],o?o.pay:"Pay later")+'</select></div><div><label for="o_m">Mode (cash / UPI)</label><input id="o_m" value="'+esc(src?src.mode:"")+'"></div></div>'+
  '<label for="o_n">Note</label><input id="o_n" value="'+esc(src?src.note:"")+'">'+
  '<div class="acts" style="margin-top:16px"><button class="btn go" data-a="so">Save order</button><button class="btn alt" data-a="back">Cancel</button>'+(o?'<button class="btn bad" data-a="do">'+(arm===o.id?"Tap again to delete":"Delete")+'</button>':"")+'</div>'}
-function vDash(){var t=today(),mo=t.slice(0,7),sales=0,msales=0,out=0,by={},cs={},ovd=0,prof=0,mprof=0,prrev=0;
+function vDash(){var t=today(),mo=t.slice(0,7),sales=0,msales=0,out=0,by={},cs={},ovd=0,prof=0,mprof=0,prrev=0,mpq=0,aq=0;
  SIZES.forEach(function(s){by[s]=0});
- orders.forEach(function(o){var x=tot(o);sales+=x;if(String(o.date).slice(0,7)===mo)msales+=x;if(o.pay!=="Paid")out+=x;if(odays(o))ovd+=x;var pf=profit(o);prof+=pf.p;prrev+=pf.rev;if(String(o.date).slice(0,7)===mo)mprof+=pf.p;cs[o.cid]=(cs[o.cid]||0)+x;(o.lines||[]).forEach(function(l){if(by[l.size]!=null)by[l.size]+=Number(l.qty)||0})});
+ orders.forEach(function(o){var x=tot(o);sales+=x;if(String(o.date).slice(0,7)===mo)msales+=x;if(o.pay!=="Paid")out+=x;if(odays(o))ovd+=x;var pf=profit(o);prof+=pf.p;prrev+=pf.rev;aq+=pf.q;if(String(o.date).slice(0,7)===mo){mprof+=pf.p;mpq+=pf.q}cs[o.cid]=(cs[o.cid]||0)+x;(o.lines||[]).forEach(function(l){if(by[l.size]!=null)by[l.size]+=Number(l.qty)||0})});
  var top=Object.keys(cs).sort(function(a,b){return cs[b]-cs[a]}).slice(0,5).map(function(id){var c=cust(id);return'<tr><td>'+esc(c?c.name:"(deleted)")+'</td><td>Rs '+fmt(cs[id])+'</td></tr>'}).join("");
  var w={};WARDS.forEach(function(x){w[x]={n:0,v:0,a:0}});data.forEach(function(c){var k=w[c.ward]||w.Unknown;k.n++;if(c.visit)k.v++;if(c.status==="Trial order"||c.status==="Regular")k.a++});
  var wr=WARDS.filter(function(x){return w[x].n}).map(function(x){return'<tr><td>'+x+'</td><td>'+w[x].n+'</td><td>'+w[x].v+'</td><td>'+w[x].a+'</td></tr>'}).join("");
  var sc=STAT.map(function(s){return'<tr><td>'+s+'</td><td>'+data.filter(function(c){return c.status===s}).length+'</td></tr>'}).join("");
  var sz=SIZES.map(function(s){return'<tr><td>'+s+'</td><td>'+by[s]+' pcs</td></tr>'}).join("");
  return'<h2>Dashboard</h2><div class="card"><div class="big">Rs '+fmt(sales)+'</div><div class="meta">total sales · this month Rs '+fmt(msales)+'</div></div>'+
- '<div class="card"><div class="big">Rs '+fmt(prof)+'</div><div class="meta">profit · this month Rs '+fmt(mprof)+(prrev?' · margin '+(prof/prrev*100).toFixed(1)+'%':'')+' (only grades with a buying cost)</div></div>'+
+ '<div class="card"><div class="big">Rs '+fmt(prof)+'</div><div class="meta">profit · this month Rs '+fmt(mprof)+(prrev?' · margin '+(prof/prrev*100).toFixed(1)+'%':'')+' (only grades with a buying cost)</div></div>'+nutCard(prof,aq)+
  '<div class="stats"><div class="stat"><span>Payments pending</span><strong>Rs '+fmt(out)+'</strong></div><div class="stat"><span>Overdue</span><strong style="color:var(--warn)">Rs '+fmt(ovd)+'</strong></div><div class="stat"><span>Orders</span><strong>'+orders.length+'</strong></div>'+
  '<div class="stat"><span>Customers visited</span><strong>'+data.filter(function(c){return c.visit}).length+'</strong></div><div class="stat"><span>Trial + regular</span><strong>'+data.filter(function(c){return c.status==="Trial order"||c.status==="Regular"}).length+'</strong></div></div>'+
- '<h2>Buying cost and credit</h2><div class="card"><div class="meta">Used for profit and overdue payments.</div>'+SIZES.map(function(s,i){return'<div class="ln"><b>'+s+'</b><input id="cost'+i+'" type="number" inputmode="decimal" min="0" step="0.5" placeholder="Cost Rs/pc" value="'+(CFG.cost[s]||"")+'" aria-label="'+s+' buying cost"></div>'}).join("")+'<label for="cdd">Default credit days</label><input id="cdd" type="number" inputmode="numeric" min="0" max="60" value="'+CFG.cd+'"><div class="acts" style="margin-top:10px"><button class="btn go" data-a="svcfg">Save costs</button></div></div>'+
+ '<h2>Buying cost and credit</h2><div class="card"><div class="meta">Used for profit and overdue payments.</div>'+SIZES.map(function(s,i){return'<div class="ln"><b>'+s+'</b><input id="cost'+i+'" type="number" inputmode="decimal" min="0" step="0.5" placeholder="Cost Rs/pc" value="'+(CFG.cost[s]||"")+'" aria-label="'+s+' buying cost"></div>'}).join("")+'<label for="goal">Monthly profit goal (Rs)</label><input id="goal" type="number" inputmode="numeric" min="0" step="1000" value="'+(CFG.goal||"")+'"><label for="apn">Average profit per nut (Rs)</label><input id="apn" type="number" inputmode="decimal" min="0.5" step="0.5" value="'+(CFG.apn||7)+'"><label for="cdd">Default credit days</label><input id="cdd" type="number" inputmode="numeric" min="0" max="60" value="'+CFG.cd+'"><div class="acts" style="margin-top:10px"><button class="btn go" data-a="svcfg">Save costs</button></div></div>'+
  '<h2>Pieces sold by size</h2><div class="wrap"><table>'+sz+'</table></div><h2>Top customers</h2><div class="wrap"><table>'+(top||'<tr><td class="empty">No orders yet</td></tr>')+'</table></div>'+
  '<h2>By ward</h2><div class="wrap"><table><tr><th>Ward</th><th>Found</th><th>Visited</th><th>Active</th></tr>'+(wr||'<tr><td colspan="4" class="empty">No data yet</td></tr>')+'</table></div><h2>By status</h2><div class="wrap"><table>'+sc+'</table></div>'+
  '<h2>Backup</h2><div class="meta">Data is saved only in this browser. Copy a backup every few days and send it to yourself on WhatsApp.</div><div class="acts"><button class="btn" data-a="copy">Copy backup</button><button class="btn alt" data-a="bkpdf">Save backup PDF</button></div>'+
@@ -411,7 +428,7 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");i
  else if(a==="calt"){calM=today().slice(0,7);calD=today();render()}
  else if(a==="cald"){calD=id;calM=id.slice(0,7);render()}
  else if(a==="rep"){var ro=ord(id);if(ro){tpl=ro;view="of";editOid=null;editId=null;preC=ro.cid;render();window.scrollTo(0,0)}}
- else if(a==="svcfg"){SIZES.forEach(function(z,i){CFG.cost[z]=Number(val("cost"+i))||0});var cdv=val("cdd");CFG.cd=cdv===""?7:Math.max(0,Number(cdv)||0);saveCfg();render();toast("Costs saved.")}
+ else if(a==="svcfg"){SIZES.forEach(function(z,i){CFG.cost[z]=Number(val("cost"+i))||0});var cdv=val("cdd");CFG.cd=cdv===""?7:Math.max(0,Number(cdv)||0);CFG.goal=Math.max(0,Number(val("goal"))||0);CFG.apn=Math.max(.5,Number(val("apn"))||7);saveCfg();render();toast("Costs saved.")}
  else if(a==="rstupd"){toast(window.Android.resetUpdate()==="ok"?"Reset done. Close and open the app again.":"Could not reset.")}
  else if(a==="cp"){view="cp";profId=id;editId=null;render();window.scrollTo(0,0)}
  else if(a==="sc")saveC();
@@ -440,7 +457,7 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");i
   try{navigator.clipboard.writeText(s).then(ok,man)}catch(x){man()}}
  else if(a==="restore"){var m2=document.getElementById("bkmsg");try{var inc=JSON.parse(document.getElementById("bk").value),ic=Array.isArray(inc)?inc:inc.customers,io=Array.isArray(inc)?[]:(inc.orders||[]);
   var hc={},ho={};data.forEach(function(x){hc[x.id]=1});orders.forEach(function(x){ho[x.id]=1});var n=0;
-  ic.forEach(function(x){if(x&&x.id&&x.name&&!hc[x.id]){data.push(x);n++}});io.forEach(function(x){if(x&&x.id&&!ho[x.id]){orders.push(x);n++}});if(!Array.isArray(inc)&&inc.cfg&&inc.cfg.cost){CFG.cost=Object.assign({},CFG.cost,inc.cfg.cost);if(inc.cfg.cd!=null)CFG.cd=Number(inc.cfg.cd)||7;saveCfg()}save();render();document.getElementById("bkmsg").textContent=n+" records restored."}catch(x){m2.textContent="That is not a valid backup. Paste the full backup text."}}
+  ic.forEach(function(x){if(x&&x.id&&x.name&&!hc[x.id]){data.push(x);n++}});io.forEach(function(x){if(x&&x.id&&!ho[x.id]){orders.push(x);n++}});if(!Array.isArray(inc)&&inc.cfg&&inc.cfg.cost){CFG.cost=Object.assign({},CFG.cost,inc.cfg.cost);if(inc.cfg.cd!=null)CFG.cd=Number(inc.cfg.cd)||7;if(inc.cfg.goal!=null)CFG.goal=Number(inc.cfg.goal)||0;if(inc.cfg.apn!=null)CFG.apn=Number(inc.cfg.apn)||7;if(inc.cfg.gmode==='month'||inc.cfg.gmode==='total')CFG.gmode=inc.cfg.gmode;if(typeof inc.cfg.gdate==='string')CFG.gdate=inc.cfg.gdate;saveCfg()}save();render();document.getElementById("bkmsg").textContent=n+" records restored."}catch(x){m2.textContent="That is not a valid backup. Paste the full backup text."}}
 });
 document.addEventListener("input",function(e){var t=e.target;
  if(t.id==="q"){filt.q=t.value;var p=t.selectionStart;render();var n=document.getElementById("q");n.focus();n.setSelectionRange(p,p)}
