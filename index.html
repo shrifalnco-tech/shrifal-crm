@@ -110,7 +110,7 @@ function cust(id){return data.filter(function(c){return c.id===id})[0]}
 function ord(id){return orders.filter(function(o){return o.id===id})[0]}
 function tot(o){return(o.lines||[]).reduce(function(s,l){return s+(Number(l.qty)||0)*(Number(l.rate)||0)},0)}
 function lt(o){return(o.lines||[]).filter(function(l){return Number(l.qty)}).map(function(l){return l.qty+" "+l.size}).join(", ")||"no items"}
-function load(){loadCfg();try{localStorage.setItem("t","1");localStorage.removeItem("t");data=JSON.parse(localStorage.getItem(KEY)||"[]");orders=JSON.parse(localStorage.getItem(OKEY)||"[]")}catch(e){okStore=false;data=[];orders=[]}
+function load(){loadCfg();try{localStorage.setItem("t","1");localStorage.removeItem("t");data=JSON.parse(localStorage.getItem(KEY)||"[]");orders=JSON.parse(localStorage.getItem(OKEY)||"[]");STK=JSON.parse(localStorage.getItem(SKEY)||"[]")}catch(e){okStore=false;data=[];orders=[]}
  var ch=false;data.forEach(function(c){if(c.qty&&!c.mig){orders.push({id:"m"+c.id,cid:c.id,date:c.visit||today(),ddate:c.ddate||"",lines:[{size:c.size&&c.size!=="Not set"?c.size:"Medium",qty:Number(c.qty),rate:Number(c.orate)||0}],pay:c.pay==="Paid"?"Paid":"Pay later",mode:"",done:false,note:""});c.mig=1;ch=true}});if(ch)save()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data));localStorage.setItem(OKEY,JSON.stringify(orders))}catch(e){okStore=false}syncRemind()}
 function go(v,c){view=v;editId=null;editOid=null;tpl=null;preC=c||null;arm=null;msg="";render();window.scrollTo(0,0)}
@@ -239,14 +239,14 @@ function copyImg(){if(!imgFile)return;
  try{navigator.clipboard.write([new ClipboardItem({"image/png":imgFile})]).then(function(){sheetMsg("Image copied. Open the customer’s chat, press and hold the message box and tap Paste.")},function(){sheetMsg("Copy is blocked here. Use Save image instead.")})}catch(x){sheetMsg("Copy is not supported here. Use Save image instead.")}}
 function render(){
  document.getElementById("today").textContent="Today: "+fd(today())+" · "+data.length+" customers · "+orders.length+" orders";
- var tabs=[["today","Today"],["cust","Customers"],["ord","Orders"],["dash","Dashboard"]];
- document.getElementById("nav").innerHTML=tabs.map(function(t){return'<button data-v="'+t[0]+'"'+(view===t[0]||(view==="cf"&&t[0]==="cust")||(view==="of"&&t[0]==="ord")||(view==="cp"&&t[0]==="cust")?' aria-current="page"':"")+'>'+t[1]+'</button>'}).join("");
+ var tabs=[["today","Today"],["cust","Customers"],["ord","Orders"],["stk","Stock"],["dash","Dashboard"]];
+ document.getElementById("nav").innerHTML=tabs.map(function(t){return'<button data-v="'+t[0]+'"'+(view===t[0]||(view==="cf"&&t[0]==="cust")||(view==="of"&&t[0]==="ord")||(view==="cp"&&t[0]==="cust")||(view==="sf"&&t[0]==="stk")?' aria-current="page"':"")+'>'+t[1]+'</button>'}).join("");
  var h=okStore?"":'<div class="warn">This browser is blocking saved data. Anything you enter will be lost when you close the page. Use Backup often.</div>';
- h+={today:vToday,cust:vCust,ord:vOrd,dash:vDash,cf:vCf,of:vOf,cp:vCp}[view]();
+ h+={today:vToday,cust:vCust,ord:vOrd,dash:vDash,cf:vCf,of:vOf,cp:vCp,stk:vStk,sf:vSf}[view]();
  document.getElementById("app").innerHTML=h
 }
 function pill(t,c){return'<span class="pill '+(c||"")+'">'+esc(t)+'</span>'}
-var APP_V="3.6 · order reminders",CKEY="shrifal_cfg_v1",CFG={cost:{"Small":26,"Medium":36,"Large":36,"Extra Large":0},cd:7,goal:100000,apn:7,rh:8,rn:1},tpl=null;
+var APP_V="3.8 · stock",CKEY="shrifal_cfg_v1",CFG={cost:{"Small":26,"Medium":36,"Large":36,"Extra Large":0},cd:7,goal:100000,apn:7,rh:8,rn:1},tpl=null;
 var ROUTES=[["","Not set"],["R1","R1 · Laxmipuri, Dasara Chowk, Shahupuri"],["R2","R2 · Mangalwar Peth, Rajarampuri"],["R3","R3 · Nagalapark, Tarabai Park, Rankala, Ruikar Colony"],["Other","Other"]];
 function loadCfg(){try{var c=JSON.parse(localStorage.getItem(CKEY)||"null");if(c&&c.cost){CFG.cost=Object.assign({},CFG.cost,c.cost);if(c.cd!=null&&c.cd!=="")CFG.cd=Number(c.cd);if(c.goal!=null&&c.goal!=="")CFG.goal=Number(c.goal);if(c.apn!=null&&c.apn!=="")CFG.apn=Number(c.apn)||7;if(c.rh!=null&&c.rh!=="")CFG.rh=Number(c.rh);if(c.rn===0||c.rn===1)CFG.rn=c.rn}}catch(e){}}
 function saveCfg(){try{localStorage.setItem(CKEY,JSON.stringify(CFG))}catch(e){}}
@@ -308,6 +308,53 @@ function remindPlan(){var t=today(),L=remindList(),plan=[],i;for(i=0;i<7;i++){va
   plan.push({d:D,t:"Orders to chase · "+new Date(D+"T00:00:00Z").toLocaleDateString("en-IN",{weekday:"long",timeZone:"UTC"}),b:parts.join("\n")})}
  return plan}
 function syncRemind(){if(!(window.Android&&window.Android.setReminders))return;try{window.Android.setReminders(JSON.stringify(remindPlan()),Number(CFG.rh)||8,CFG.rn===0?0:1)}catch(e){}}
+function vEsc(t){return String(t==null?"":t).replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\r?\n/g," ")}
+function vcard(c){var p=phone(c.phone);return p?["BEGIN:VCARD","VERSION:3.0","FN:"+vEsc(c.name),"N:;"+vEsc(c.name)+";;;","TEL;TYPE=CELL:+"+p,c.person?"NOTE:"+vEsc("Contact: "+c.person):"","END:VCARD"].filter(Boolean).join("\r\n"):""}
+function vcfAll(){var t=data.map(vcard).filter(Boolean).join("\r\n");if(!t){toast("No customer has a phone number yet.");return}
+ dlSave({filename:"Shrifal-Customers.vcf",data:new Blob([t+"\r\n"],{type:"text/x-vcard"})}).then(function(){toast("Saved. Open Shrifal-Customers.vcf from Downloads to add all names to your contacts.")}).catch(function(){toast("Could not save the file.")})}
+function saveContact(id){var c=cust(id),p=c&&phone(c.phone);if(!p){toast("Add a phone number first.");return}
+ if(window.Android&&window.Android.saveContact){window.Android.saveContact(c.name,p);return}
+ dlSave({filename:"Contact-"+c.name.replace(/[^A-Za-z0-9]+/g,"_")+".vcf",data:new Blob([vcard(c)+"\r\n"],{type:"text/x-vcard"})}).then(function(){toast("Saved. Open the file to add this contact.")}).catch(function(){toast("Could not save the file.")})}
+var SKEY="shrifal_stock_v1",STK=[],sfType="buy",armS=null;
+function saveStk(){try{localStorage.setItem(SKEY,JSON.stringify(STK))}catch(e){okStore=false}}
+function stkStart(){return STK.map(function(e){return e.date}).sort()[0]||""}
+function stkNow(){var st={},start=stkStart();SIZES.forEach(function(z){st[z]=0});
+ STK.forEach(function(e){if(e.type==="buy")(e.lines||[]).forEach(function(l){if(st[l.size]!=null)st[l.size]+=Number(l.qty)||0});else if(e.type==="waste"){if(st[e.size]!=null)st[e.size]-=Number(e.qty)||0}else if(e.type==="count"){if(st[e.size]!=null)st[e.size]+=Number(e.adj)||0}});
+ if(start)orders.forEach(function(o){if(o.done&&dlast(o)>=start)(o.lines||[]).forEach(function(l){if(st[l.size]!=null)st[l.size]-=Number(l.qty)||0})});return st}
+function buyTotal(e){var q=0,v=0;(e.lines||[]).forEach(function(l){var n=Number(l.qty)||0;q+=n;v+=n*(Number(l.cost)||0)});return{q:q,v:v+(Number(e.freight)||0)}}
+function stkText(e){if(e.type==="buy"){var b=buyTotal(e);return"<b>Purchase</b> · "+esc(e.supplier||"supplier not set")+" · "+e.lines.map(function(l){return fmt(l.qty)+" "+l.size+(l.cost?" @ Rs "+l.cost:"")}).join(", ")+(e.freight?" · freight Rs "+fmt(e.freight):"")+" · <b>Rs "+fmt(b.v)+"</b>"+(b.q&&b.v?" (Rs "+(b.v/b.q).toFixed(1)+" per nut)":"")}
+ if(e.type==="waste")return"<b>Wastage</b> · "+fmt(e.qty)+" "+esc(e.size)+" · "+esc(e.reason||"");
+ return"<b>Count</b> · "+esc(e.size)+" counted "+fmt(e.counted)+" (adjusted "+(e.adj>0?"+":"")+fmt(e.adj)+")"}
+function vStk(){var st=stkNow(),t=today(),mo=t.slice(0,7),res={},dly={},sold=0,pb=0,sp=0,pw=0;
+ SIZES.forEach(function(z){res[z]=0;dly[z]=0});
+ orders.forEach(function(o){var d=dlast(o);(o.lines||[]).forEach(function(l){var q=Number(l.qty)||0;if(res[l.size]==null)return;if(!o.done)res[l.size]+=q;if(d<=t&&dd(d,t)<14)dly[l.size]+=q/14;if(o.done&&String(d).slice(0,7)===mo)sold+=q})});
+ STK.forEach(function(e){if(String(e.date).slice(0,7)!==mo)return;if(e.type==="buy"){var b=buyTotal(e);pb+=b.q;sp+=b.v}else if(e.type==="waste")pw+=Number(e.qty)||0});
+ var h='<h2>Stock</h2><div class="acts"><button class="btn go" data-a="sbuy">+ Purchase</button><button class="btn alt" data-a="swaste">+ Wastage</button><button class="btn alt" data-a="scount">Count stock</button></div>';
+ if(!STK.length)return h+'<div class="empty">Start with <b>Count stock</b>: enter how many nuts you have now in each grade. After that add every purchase and every wastage. Delivered orders reduce the stock by themselves.</div>';
+ var warn=[],tIn=0,tRes=0,rows=SIZES.map(function(z){var a=st[z]-res[z],d=dly[z],dl=d>0?Math.floor(a/d):null,pl;tIn+=st[z];tRes+=res[z];
+  if(a<0){pl=pill("Short "+fmt(-a),"r");warn.push("<b>"+z+"</b>: pending orders need "+fmt(-a)+" more nuts than you have.")}
+  else if(dl===null)pl='<span class="meta">no sales yet</span>';
+  else{pl=pill(dl+" day"+(dl===1?"":"s"),dl<3?"r":dl<7?"y":"g");if(dl<3)warn.push("<b>"+z+"</b>: about "+dl+" day"+(dl===1?"":"s")+" of stock left. Order from the supplier now.")}
+  return'<tr><td>'+z+'</td><td>'+fmt(st[z])+'</td><td>'+fmt(res[z])+'</td><td'+(a<0?' style="color:var(--warn)"':'')+'><b>'+fmt(a)+'</b></td><td>'+pl+'</td></tr>'}).join("");
+ h+=(warn.length?'<div class="card">'+warn.map(function(w){return'<div class="meta">'+w+'</div>'}).join("")+'</div>':"")+
+ '<div class="card"><table class="mtbl"><tr><th>Grade</th><th>In stock</th><th>Pending orders</th><th>Available</th><th>Lasts</th></tr>'+rows+'<tr><td><b>Total</b></td><td><b>'+fmt(tIn)+'</b></td><td><b>'+fmt(tRes)+'</b></td><td><b>'+fmt(tIn-tRes)+'</b></td><td></td></tr></table><div class="meta">In stock = purchases, minus delivered orders and wastage, from '+fd(stkStart())+'. "Lasts" uses your average daily sales of the last 14 days.</div></div>'+
+ '<h2>'+MON[Number(mo.slice(5,7))-1]+'</h2><div class="card"><div class="meta">Bought: <b>'+fmt(pb)+' nuts</b>'+(sp?' for Rs '+fmt(sp)+' (Rs '+(pb?(sp/pb).toFixed(1):"0")+' per nut with freight)':"")+'</div><div class="meta">Delivered: <b>'+fmt(sold)+' nuts</b></div><div class="meta">Wastage: <b>'+fmt(pw)+' nuts</b>'+(pb?' ('+(pw/pb*100).toFixed(1)+'% of what you bought)':"")+'</div></div>'+
+ '<h2>History</h2>';
+ var hs=STK.slice().sort(function(a,b){return a.date===b.date?(a.id<b.id?1:-1):(a.date<b.date?1:-1)}).slice(0,25);
+ return h+hs.map(function(e){return'<div class="card"><div class="meta">'+dow(e.date)+' '+fd(e.date)+'</div><div class="meta">'+stkText(e)+'</div>'+(e.note?'<div class="meta">'+esc(e.note)+'</div>':"")+'<div class="acts"><button class="btn sm bad" data-a="sdel" data-id="'+esc(e.id)+'">'+(armS===e.id?"Tap again to delete":"Delete")+'</button></div></div>'}).join("")}
+function suppliers(){var m={};STK.forEach(function(e){if(e.type==="buy"&&e.supplier)m[e.supplier]=1});return Object.keys(m)}
+function vSf(){var h='<h2>'+({buy:"New purchase",waste:"Wastage",count:"Count stock"}[sfType])+'</h2>',sl=suppliers();
+ if(sfType==="buy")h+='<div class="meta">Enter nuts, not bags. Example: 10 bags × 100 nuts = 1000 nuts.</div><div class="row"><div><label for="s_d">Date</label><input id="s_d" type="date" value="'+today()+'"></div><div><label for="s_s">Supplier</label><input id="s_s" list="s_sl" value="'+esc(sl.length?sl[sl.length-1]:"")+'"><datalist id="s_sl">'+sl.map(function(x){return'<option value="'+esc(x)+'">'}).join("")+'</datalist></div></div><label>Nuts and cost for each grade</label>'+SIZES.map(function(z,i){return'<div class="ln"><b>'+z+'</b><input id="sq'+i+'" type="number" inputmode="numeric" min="0" placeholder="Nuts"><input id="sc'+i+'" type="number" inputmode="decimal" min="0" step="0.5" placeholder="Rs per nut"></div>'}).join("")+'<label for="s_f">Transport / freight total (Rs, optional)</label><input id="s_f" type="number" inputmode="decimal" min="0"><label for="s_n">Note (bags, vehicle, bill no.)</label><input id="s_n">';
+ else if(sfType==="waste")h+='<div class="row"><div><label for="s_d">Date</label><input id="s_d" type="date" value="'+today()+'"></div><div><label for="w_g">Grade</label><select id="w_g">'+opt(SIZES,"Medium")+'</select></div></div><div class="row"><div><label for="w_q">Nuts wasted</label><input id="w_q" type="number" inputmode="numeric" min="0"></div><div><label for="w_r">Reason</label><select id="w_r">'+opt(["Cracked / leaking","Rotten / spoiled","Sorting reject","Other"],"")+'</select></div></div><label for="s_n">Note</label><input id="s_n">';
+ else h+='<div class="meta">Count the nuts you really have now. Leave a grade empty to skip it. The app adjusts the stock to your count.</div><label for="s_d">Date</label><input id="s_d" type="date" value="'+today()+'">'+SIZES.map(function(z,i){return'<div class="ln"><b>'+z+'</b><input id="cc'+i+'" type="number" inputmode="numeric" min="0" placeholder="Counted nuts"></div>'}).join("")+'<label for="s_n">Note</label><input id="s_n">';
+ return h+'<div class="acts" style="margin-top:16px"><button class="btn go" data-a="ssave">Save</button><button class="btn alt" data-a="back">Cancel</button></div>'}
+function saveSf(){var d=val("s_d")||today(),n=val("s_n"),id=String(Date.now());
+ if(sfType==="buy"){var lines=[];SIZES.forEach(function(z,i){var q=Number(val("sq"+i))||0;if(q>0)lines.push({size:z,qty:q,cost:Number(val("sc"+i))||0})});if(!lines.length){toast("Enter the nuts for at least one grade.");return}
+  STK.push({id:id,type:"buy",date:d,supplier:val("s_s"),freight:Number(val("s_f"))||0,note:n,lines:lines})}
+ else if(sfType==="waste"){var q=Number(val("w_q"))||0;if(q<=0){toast("Enter how many nuts were wasted.");return}STK.push({id:id,type:"waste",date:d,size:val("w_g"),qty:q,reason:val("w_r"),note:n})}
+ else{var add=[];SIZES.forEach(function(z,i){var v=val("cc"+i);if(v==="")return;var c=Number(v);if(isNaN(c)||c<0)return;add.push({id:id+"_"+i,type:"count",date:d,size:z,counted:c,adj:0,note:n})});if(!add.length){toast("Enter the counted nuts for at least one grade.");return}
+  STK=STK.concat(add);var cur=stkNow();add.forEach(function(e){e.adj=e.counted-cur[e.size]})}
+ saveStk();go("stk");toast("Saved.")}
 function ccard(c,fu){var p=phone(c.phone),od=c.fu&&c.fu<today(),last=orders.filter(function(o){return o.cid===c.id}).sort(function(a,b){return a.date<b.date?1:-1})[0],n=orders.filter(function(o){return o.cid===c.id}).length;
  return'<div class="card"><b>'+esc(c.name)+'</b>'+pill(c.status,c.status==="Regular"||c.status==="Trial order"?"g":"")+(c.flag?pill(c.flag,c.flag==="Green"?"g":c.flag==="Red"?"r":"y"):"")+
  '<div class="meta">'+esc(c.type)+' · '+esc(c.ward)+(c.area?' · '+esc(c.area):"")+(c.route?' · '+esc(c.route):"")+'</div>'+
@@ -343,7 +390,7 @@ function vCp(){var c=cust(profId);if(!c)return'<div class="empty">Customer not f
  '<div class="card"><b>'+esc(c.name)+'</b>'+pill(c.status,c.status==="Regular"||c.status==="Trial order"?"g":"")+(c.flag?pill(c.flag,c.flag==="Green"?"g":c.flag==="Red"?"r":"y"):"")+
  '<div class="meta">'+esc(c.type)+' · '+esc(c.ward)+(c.area?' · '+esc(c.area):"")+(c.route?' · '+esc(c.route):"")+'</div>'+(c.person?'<div class="meta">Contact: '+esc(c.person)+(c.phone?' · '+esc(c.phone):"")+'</div>':(c.phone?'<div class="meta">'+esc(c.phone)+'</div>':""))+
  (c.use?'<div class="meta">Uses '+esc(c.use)+' a day'+(c.rate?' at Rs '+esc(c.rate):"")+'</div>':"")+(c.notes?'<div class="meta">'+esc(c.notes)+'</div>':"")+
- '<div class="acts">'+(p?'<a class="btn sm go" href="tel:+'+p+'">Call</a><a class="btn sm alt" target="_blank" rel="noopener" href="https://wa.me/'+p+'">WhatsApp</a>':"")+'<button class="btn sm" data-a="no" data-id="'+esc(c.id)+'">+ Order</button>'+(n?'<button class="btn sm alt" data-a="rep" data-id="'+os[0].id+'">Repeat last</button>':"")+remBtn(c,1,"alt")+remBtn(c,0,"alt")+'<button class="btn sm alt" data-a="ec" data-id="'+esc(c.id)+'">Edit</button>'+(window.Android&&p?'<button class="btn sm alt" data-a="wat" data-id="'+esc(c.id)+'">'+(c.wa?"Direct send: ON":"Chat already exists")+'</button>':"")+'</div>'+(window.Android&&p?'<div class="meta">'+(c.wa?"Send receipt puts the receipt image straight into this customer’s chat. Tap the button above to switch this off.":"First Send receipt opens the chat with a text link. If this customer already has a chat in WhatsApp, tap Chat already exists.")+'</div>':"")+'</div>';
+ '<div class="acts">'+(p?'<a class="btn sm go" href="tel:+'+p+'">Call</a><a class="btn sm alt" target="_blank" rel="noopener" href="https://wa.me/'+p+'">WhatsApp</a>':"")+'<button class="btn sm" data-a="no" data-id="'+esc(c.id)+'">+ Order</button>'+(n?'<button class="btn sm alt" data-a="rep" data-id="'+os[0].id+'">Repeat last</button>':"")+remBtn(c,1,"alt")+remBtn(c,0,"alt")+(p?'<button class="btn sm alt" data-a="svc" data-id="'+esc(c.id)+'">Save contact</button>':"")+'<button class="btn sm alt" data-a="ec" data-id="'+esc(c.id)+'">Edit</button>'+(window.Android&&p?'<button class="btn sm alt" data-a="wat" data-id="'+esc(c.id)+'">'+(c.wa?"Direct send: ON":"Chat already exists")+'</button>':"")+'</div>'+(window.Android&&p?'<div class="meta">'+(c.wa?"Send receipt puts the receipt image straight into this customer’s chat. Tap the button above to switch this off.":"First Send receipt opens the chat with a text link. If this customer already has a chat in WhatsApp, tap Chat already exists.")+'</div>':"")+'</div>';
  if(!n)return h+'<div class="empty">No orders yet for this customer.</div>';
  h+='<div class="tiles">'+tile("Orders",n,"Since "+fd(first))+tile("Total business","Rs "+fmt(sum),"Average Rs "+fmt(Math.round(sum/n))+" per order")+
  tile("Last order",fd(last),ago(last))+(function(){var cd=cadence(c);return tile("Orders come",cd?"Every ~"+cd.gap+" days":"First order",cd?"Next expected "+dow(cd.next)+" "+fd(cd.next):"")})()+
@@ -426,7 +473,7 @@ function vDash(){var t=today(),mo=t.slice(0,7),sales=0,msales=0,out=0,by={},cs={
  (window.Android&&window.Android.setReminders?'<h2>Daily order reminder</h2><div class="card"><div class="meta">A phone notification each morning: which customers are due to order, based on how often they order.</div><div class="row"><div><label for="rn">Reminder</label><select id="rn"><option value="1"'+(CFG.rn===0?"":" selected")+'>On</option><option value="0"'+(CFG.rn===0?" selected":"")+'>Off</option></select></div><div><label for="rh">Time</label><select id="rh">'+[5,6,7,8,9,10,11,12,16,18,20].map(function(h2){return'<option value="'+h2+'"'+(h2===(Number(CFG.rh)||8)?" selected":"")+'>'+(h2>12?h2-12:h2)+(h2>=12?" PM":" AM")+'</option>'}).join("")+'</select></div></div><div class="acts" style="margin-top:10px"><button class="btn go" data-a="svrem">Save reminder</button><button class="btn alt" data-a="tstrem">Send a test</button></div><div class="meta">Open the app at least once a week so the reminders stay up to date.</div></div>':"")+''+
  '<h2>Pieces sold by size</h2><div class="wrap"><table>'+sz+'</table></div><h2>Top customers</h2><div class="wrap"><table>'+(top||'<tr><td class="empty">No orders yet</td></tr>')+'</table></div>'+
  '<h2>By ward</h2><div class="wrap"><table><tr><th>Ward</th><th>Found</th><th>Visited</th><th>Active</th></tr>'+(wr||'<tr><td colspan="4" class="empty">No data yet</td></tr>')+'</table></div><h2>By status</h2><div class="wrap"><table>'+sc+'</table></div>'+
- '<h2>Backup</h2><div class="meta">Data is saved only in this browser. Copy a backup every few days and send it to yourself on WhatsApp.</div><div class="acts"><button class="btn" data-a="copy">Copy backup</button><button class="btn alt" data-a="bkpdf">Save backup PDF</button></div>'+
+ '<h2>Backup</h2><div class="meta">Data is saved only in this browser. Copy a backup every few days and send it to yourself on WhatsApp.</div><div class="acts"><button class="btn" data-a="copy">Copy backup</button><button class="btn alt" data-a="bkpdf">Save backup PDF</button><button class="btn alt" data-a="vcf">Add customers to phone contacts</button></div>'+
  '<label for="bk">Paste a backup here to restore it</label><textarea id="bk" placeholder="Paste backup text"></textarea><div class="acts"><button class="btn alt" data-a="restore">Restore backup</button></div><div id="bkmsg" class="meta"></div><div class="meta" style="margin-top:14px">App version '+APP_V+'</div>'+(window.Android&&window.Android.resetUpdate?'<div class="acts"><button class="btn sm alt" data-a="rstupd">Reset to built-in version</button></div>':"")}
 function saveC(){var n=val("f_name");if(!n){msg="Enter the customer name first.";render();return}
  var o={name:n,type:val("f_type"),ward:val("f_ward"),area:val("f_area"),person:val("f_person"),phone:val("f_phone"),use:val("f_use"),rate:val("f_rate"),status:val("f_status"),flag:val("f_flag"),sample:val("f_sample"),visit:val("f_visit"),fu:val("f_fu"),notes:val("f_notes"),cd:val("f_cd"),route:val("f_route")};
@@ -454,10 +501,15 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");i
  else if(a==="svcfg"){SIZES.forEach(function(z,i){CFG.cost[z]=Number(val("cost"+i))||0});var cdv=val("cdd");CFG.cd=cdv===""?7:Math.max(0,Number(cdv)||0);CFG.goal=Math.max(0,Number(val("goal"))||0);CFG.apn=Math.max(.5,Number(val("apn"))||7);saveCfg();render();toast("Costs saved.")}
  else if(a==="svrem"){CFG.rn=val("rn")==="0"?0:1;CFG.rh=Number(val("rh"))||8;saveCfg();syncRemind();toast(CFG.rn?"Reminder saved.":"Reminder is off.")}
  else if(a==="tstrem"){toast(window.Android.testNotification()==="ok"?"Test sent. Look at your notifications.":"Could not send.")}
+ else if(a==="vcf")vcfAll();
+ else if(a==="svc")saveContact(id);
  else if(a==="rstupd"){toast(window.Android.resetUpdate()==="ok"?"Reset done. Close and open the app again.":"Could not reset.")}
  else if(a==="cp"){view="cp";profId=id;editId=null;render();window.scrollTo(0,0)}
  else if(a==="sc")saveC();
- else if(a==="back")go(view==="of"?"ord":"cust");
+ else if(a==="back")go(view==="of"?"ord":view==="sf"?"stk":"cust");
+ else if(a==="sbuy"||a==="swaste"||a==="scount"){sfType=a==="sbuy"?"buy":a==="swaste"?"waste":"count";view="sf";render();window.scrollTo(0,0)}
+ else if(a==="ssave")saveSf();
+ else if(a==="sdel"){if(armS===id){STK=STK.filter(function(e){return e.id!==id});armS=null;saveStk();render();toast("Deleted.")}else{armS=id;render()}}
  else if(a==="dc"){if(arm===editId){var has=orders.some(function(o){return o.cid===editId});if(has){msg="This customer has orders. Delete the orders first.";arm=null;render()}else{data=data.filter(function(x){return x.id!==editId});save();go("cust")}}else{arm=editId;render()}}
  else if(a==="no"){view="of";editOid=null;tpl=null;preC=id||null;render();window.scrollTo(0,0)}
  else if(a==="eo"){view="of";editOid=id;render();window.scrollTo(0,0)}
@@ -476,13 +528,13 @@ document.addEventListener("click",function(e){var b=e.target.closest("button");i
  else if(a==="rcwapdf")waDirect("pdf");
  else if(a==="waq")waQuick(id);
  else if(a==="bkpdf")doBkPdf();
- else if(a==="copy"){var s=JSON.stringify({v:3,customers:data,orders:orders,cfg:CFG}),m=document.getElementById("bkmsg");
+ else if(a==="copy"){var s=JSON.stringify({v:4,customers:data,orders:orders,cfg:CFG,stock:STK}),m=document.getElementById("bkmsg");
   function ok(){m.textContent="Backup copied. Paste it into WhatsApp or Notes."}
   function man(){var t=document.getElementById("bk");t.value=s;t.select();m.textContent="Copy failed. The backup is in the box below, so select all and copy it."}
   try{navigator.clipboard.writeText(s).then(ok,man)}catch(x){man()}}
  else if(a==="restore"){var m2=document.getElementById("bkmsg");try{var inc=JSON.parse(document.getElementById("bk").value),ic=Array.isArray(inc)?inc:inc.customers,io=Array.isArray(inc)?[]:(inc.orders||[]);
   var hc={},ho={};data.forEach(function(x){hc[x.id]=1});orders.forEach(function(x){ho[x.id]=1});var n=0;
-  ic.forEach(function(x){if(x&&x.id&&x.name&&!hc[x.id]){data.push(x);n++}});io.forEach(function(x){if(x&&x.id&&!ho[x.id]){orders.push(x);n++}});if(!Array.isArray(inc)&&inc.cfg&&inc.cfg.cost){CFG.cost=Object.assign({},CFG.cost,inc.cfg.cost);if(inc.cfg.cd!=null)CFG.cd=Number(inc.cfg.cd)||7;if(inc.cfg.goal!=null)CFG.goal=Number(inc.cfg.goal)||0;if(inc.cfg.apn!=null)CFG.apn=Number(inc.cfg.apn)||7;if(inc.cfg.rh!=null)CFG.rh=Number(inc.cfg.rh)||8;if(inc.cfg.rn===0||inc.cfg.rn===1)CFG.rn=inc.cfg.rn;if(inc.cfg.gmode==='month'||inc.cfg.gmode==='total')CFG.gmode=inc.cfg.gmode;if(typeof inc.cfg.gdate==='string')CFG.gdate=inc.cfg.gdate;saveCfg()}save();render();document.getElementById("bkmsg").textContent=n+" records restored."}catch(x){m2.textContent="That is not a valid backup. Paste the full backup text."}}
+  ic.forEach(function(x){if(x&&x.id&&x.name&&!hc[x.id]){data.push(x);n++}});io.forEach(function(x){if(x&&x.id&&!ho[x.id]){orders.push(x);n++}});var hsk={};STK.forEach(function(e){hsk[e.id]=1});(Array.isArray(inc)?[]:(inc.stock||[])).forEach(function(x){if(x&&x.id&&x.type&&!hsk[x.id]){STK.push(x);n++}});saveStk();if(!Array.isArray(inc)&&inc.cfg&&inc.cfg.cost){CFG.cost=Object.assign({},CFG.cost,inc.cfg.cost);if(inc.cfg.cd!=null)CFG.cd=Number(inc.cfg.cd)||7;if(inc.cfg.goal!=null)CFG.goal=Number(inc.cfg.goal)||0;if(inc.cfg.apn!=null)CFG.apn=Number(inc.cfg.apn)||7;if(inc.cfg.rh!=null)CFG.rh=Number(inc.cfg.rh)||8;if(inc.cfg.rn===0||inc.cfg.rn===1)CFG.rn=inc.cfg.rn;if(inc.cfg.gmode==='month'||inc.cfg.gmode==='total')CFG.gmode=inc.cfg.gmode;if(typeof inc.cfg.gdate==='string')CFG.gdate=inc.cfg.gdate;saveCfg()}save();render();document.getElementById("bkmsg").textContent=n+" records restored."}catch(x){m2.textContent="That is not a valid backup. Paste the full backup text."}}
 });
 document.addEventListener("input",function(e){var t=e.target;
  if(t.id==="q"){filt.q=t.value;var p=t.selectionStart;render();var n=document.getElementById("q");n.focus();n.setSelectionRange(p,p)}
